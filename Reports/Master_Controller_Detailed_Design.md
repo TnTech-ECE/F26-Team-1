@@ -85,7 +85,8 @@ As well as using salvaged parts, the team shall utilize salvaged programs and ut
 
 The master control system is divided into different major components: The master controller, the sensors that it relies on to collect the data the robot needs to make decisions including the signal from the OpenMV camera.
 
-![Figure 1. System Block Diagram](media/fig01-system-block-diagram.png)
+<img width="1679" height="1022" alt="image" src="https://github.com/user-attachments/assets/dd96b666-18cf-47ba-95bf-46762caa54ba" />
+
 
 *Figure 1. System Block Diagram*
 
@@ -149,23 +150,23 @@ Controlling speed of motors are mandatory per MC-1 therefore we will also use th
 
   - RST pin: PB2 (Reset pin).
 
-![Figure 2. Pins layout for NUCLEO - H753ZI](media/fig02-nucleo-h753zi-pinout.png)
+<img width="507" height="672" alt="image" src="https://github.com/user-attachments/assets/f7bde841-467d-4e90-bcd8-7af4d5007561" />
 
 *Figure 2. Pins layout for NUCLEO - H753ZI*
 
-![Figure 3. ZIO Header of the top left side of the NUCLEO - H753ZI](media/fig03-zio-header-top-left.png)
+<img width="960" height="720" alt="image" src="https://github.com/user-attachments/assets/4a48b19d-662a-4f4c-8add-31786c0a7f10" />
 
 *Figure 3. ZIO Header of the top left side of the NUCLEO - H753ZI*
 
-![Figure 4. ZIO Header of the top right side of the NUCLEO - H753ZI](media/fig04-zio-header-top-right.png)
+<img width="960" height="720" alt="image" src="https://github.com/user-attachments/assets/597b433d-f60c-47c8-b13c-01a3150a3796" />
 
 *Figure 4. ZIO Header of the top right side of the NUCLEO - H753ZI*
 
-![Figure 5. CN Header of the top left side of the NUCLEO – H753ZI](media/fig05-cn-header-top-left.png)
+<img width="960" height="720" alt="image" src="https://github.com/user-attachments/assets/6f7c29bf-a70c-43ac-8959-aef937d609b8" />
 
 *Figure 5. CN Header of the top left side of the NUCLEO – H753ZI*
 
-![Figure 6. CN Header of the top right side of the NUCLEO – H753ZI](media/fig06-cn-header-top-right.png)
+<img width="960" height="720" alt="image" src="https://github.com/user-attachments/assets/dcb48be2-6b77-48ee-b446-27bd405857dd" />
 
 *Figure 6. CN Header of the top right side of the NUCLEO – H753ZI*
 
@@ -209,11 +210,12 @@ Controlling speed of motors are mandatory per MC-1 therefore we will also use th
 
 #### High level flowchart
 
-![High level flowchart](media/fig07-high-level-flowchart.png)
+<img width="723" height="893" alt="image" src="https://github.com/user-attachments/assets/155f25cf-68ef-4bfc-9391-3def4393cf79" />
 
 #### Read AprilTag Detection Low Level Logic
 
-![Read AprilTag Detection Low Level Logic](media/fig08-apriltag-detection-low-level-logic.png)
+<img width="672" height="801" alt="image" src="https://github.com/user-attachments/assets/86caf93c-61ad-4c99-9045-d33cbaa4cc48" />
+
 
 #### Drive Lap Low Level Logic
 
@@ -221,7 +223,7 @@ We will wait for prototyping. This flowchart will be completed as soon as possib
 
 #### Avoid Obstacle Low Level Logic
 
-![Avoid Obstacle Low Level Logic](media/fig09-avoid-obstacle-low-level-logic.png)
+<img width="237" height="541" alt="image" src="https://github.com/user-attachments/assets/19685f7d-cdde-4cd4-a171-2ab8398d1598" />
 
 ## High Level Pseudocode
 
