@@ -433,7 +433,7 @@ Because PB13 is configured as an EXTI interrupt source, the backup start button 
 
 ## References
 
-[1] "2026 IEEE SoutheastCon Hardware Competition Ruleset," IEEE, 2025. (Confirm exact filename/date against the version issued to this team.)
+[1] "2027 IEEE SECON Game Manual V3, "- September. 2026. Available: https://ieeesoutheastcon.org/student-competitions/ 
 
 [2] STMicroelectronics, "VL6180X — Proximity and ambient light sensing (ALS) module," Datasheet, Mar. 2016. Available: https://www.st.com/resource/en/datasheet/vl6180x.pdf
 
