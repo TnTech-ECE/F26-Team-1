@@ -415,13 +415,13 @@ The following table summarizes the timer resources currently identified for the 
 | TIM8      | Servo PWM                | Configure for 50Hz [8], [9]         |
 | TIM12     | Tire Actuators PWM       | Verify available PWM channels           |
 
-#### Servo PWM Timing Rationale (TIM8)
+### Servo PWM Timing Rationale (TIM8)
 
 The MG996R used for the flag-raising and tire-handling actuators belongs to the same analog servo family as the MG995 and MG997, and all three share an identical control interface: position control via pulse-width modulation at 50 Hz, a 20 ms period, with the commanded angle encoded in a pulse width of roughly 1000–2000 µs [8]. Unlike a motor-driver PWM signal, where the duty cycle sets average output voltage, this is a pulse-position protocol — a 1.5 ms pulse sets the neutral position, 1.0 ms drives the servo to one mechanical limit, and 2.0 ms drives it to the other. The 20 ms frame rate carries no information itself; it exists purely as the refresh interval that the servo's internal analog controller is built to expect, which is why it is fixed across the entire MG99x product line rather than being a parameter the designer can tune for the application.
 
 The 50 Hz requirement is dictated by the servo's internal electronics rather than its mechanics, and deviating from it causes functional failure rather than a mere efficiency loss: operating the servo at any frequency other than 50 Hz leads to malfunction [8], since the servo's analog comparator circuit — which continuously matches the commanded pulse width against feedback from the internal potentiometer — is tuned to settle within that ~20 ms window. Driving the timer faster risks the comparator receiving a new command pulse before the prior correction cycle has settled, producing jitter, audible buzzing, and excess driver-stage heating, while driving it slower delays position correction enough that the servo holds its commanded angle weakly under load. For this reason, TIM8's auto-reload register is fixed to produce an unconditional 20 ms period, with only the compare register varied across the calibrated pulse-width range (typically 1000–2000 µs, extendable toward 500–2500 µs for the MG996R [9]) to span the servo's full mechanical travel without driving it into its end stops.
 
-#### Encoder Timer Overflow Analysis
+### Encoder Timer Overflow Analysis
 
 Another consideration when selecting the encoder timers is the counter resolution. A 16-bit timer can count from 0 to 65,535 before overflowing. If the encoder count difference is calculated using a signed 16-bit difference, the maximum unambiguous change between samples is approximately 32,767 counts.
 
@@ -430,6 +430,11 @@ At a 100 Hz sampling frequency, the encoder accumulates more counts between upda
 ### Back up start Button Debounce
 
 Because PB13 is configured as an EXTI interrupt source, the backup start button requires a debounce strategy before its raw signal can be trusted by Start_Triggered(). The recommended approach is a software debounce window: the EXTI ISR performs no decision logic and instead only records that an edge occurred, setting a raw flag and capturing the current tick count [10]. A periodic task, either the 1 kHz control loop or a SysTick handler, then confirms that the pin has remained in its new state continuously for a minimum stability window, commonly in the 20–50 ms range, before the transition is accepted as a valid button press. This approach is necessary because mechanical switch contacts do not transition cleanly; measured bounce behavior shows several milliseconds of unsettled high/low transitions before a switch fully settles into its new state, and bounce duration varies across individual switches of the same type, so a conservative fixed window is preferable to tuning the delay to a single tested unit. This keeps the ISR simple — it only sets a flag, while the actual check happens outside the interrupt, matching the same ISR design used elsewhere in this project. A 50 ms debounce window is also short enough to leave plenty of room under the 100 ms start-response limit required by MC11.
+
+## Prototype Result
+
+<img width="911" height="757" alt="image" src="https://github.com/user-attachments/assets/398536f6-02da-4d6b-875e-89f045b08181" />
+
 
 ## References
 
