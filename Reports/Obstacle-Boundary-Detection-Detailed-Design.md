@@ -4,13 +4,15 @@
 
 The purpose of the sensing subsystem is to tell the master control where the robot is on the track, whether the lane in front is blocked, and when a lap is complete. The master control’s navigation logic makes steering and lane choices based on the data provided from this subsystem.
 
+The racecourse is a rectangular box about 68 in long and 48 in wide inside 1×4 walls, with a 36 in center divider down the middle and a painted center line, shaped roughly like an octagon, around the divider [17]. The center line splits the course into an outer and an inner lane. The end of the course next to the pit area (the pit end) has no wall: a 16 in divider about 1 in tall sits between two 15 in openings, which are the start and finish lines. The obstacles are plush race cars about 8.55 in long, 8.2 in wide, and 4.5 in tall, with at least one in each lane [17].
+
 The robot drives counterclockwise riding along the outer wall, keeping the wall always to its right. The subsystem is broken into six parts:
 
 1. **Wall ranging.** Three VL53L0X time-of-flight (ToF) sensors spread across the right side measure the distance to the outer wall. They keep the robot from hitting the wall and provide heading and lateral position references.
-1. **Forward ranging.** A VL53L7CX 8×8 multizone ToF sensor (the front sensor) watches the outer lane in front of the robot for an obstacle and sets the master control’s obstacle flag.
+1. **Forward ranging.** A VL53L7CX 8×8 multizone ToF sensor (the front sensor) watches the robot’s path for an obstacle and sets the master control’s obstacle flag.
 1. **Odometry.** Three dead wheels with AS5600 encoders measure travel between wall readings. A BNO085 IMU serves as a second heading source.
-1. **Turn and lap counting.** The right-side sensors detect where the wall curves. Each curve marks a turn, the robot turns, and 4 turns counts as a full lap checked against the odometry readings.
-1. **Line sensing (optional).** A QTR-MD-08RC array on the left edge, riding over the center line, is a backup lateral reference in case odometry is not accurate enough.
+1. **Turn and lap counting.** Riding the outer wall, a lap is four 90° left turns, one at each corner. The front sensor sees the wall ahead at each corner, the heading from odometry and the IMU confirms each turn, and four turns count as a full lap, checked against the odometry distance.
+1. **Line sensing (optional).** A QTR-MD-08RC array on the left edge, riding over the center line along the long sides, is a backup lateral reference in case odometry is not accurate enough.
 1. **Position estimation.** A complementary filter blends odometry with the wall, IMU, and line references into one position estimate.
 
 This subsystem adds sensors, connectors, and firmware that can send data but are not capable of doing anything on their own. All computing and processing is handled by the master controller (NUCLEO-H753ZI), as required in RS-8. From the sensor data, the firmware estimates the robot's position on the track, wall distance and heading, the obstacle and rear-clear flags, turn and lap events, line offset if the line sensor is used, and sensor health flags.
@@ -24,15 +26,15 @@ Every specification from the conceptual design has a value, a verification metho
 | ID                                         | Requirement                                                                                | Value or tolerance                                                                                                             | Verification method                 | Traces to   |
 |--------------------------------------------|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|-------------|
 | **Wall following**                         |                                                                                            |                                                                                                                                |                                     |             |
-| **WF-1**                                   | Hold clearance to the outer wall while riding it                                           | Target 1.5 in (38 mm); never below 1 in (25 mm)                                                                                | Logged wall distance over 3 laps    | SC-6, MC-15 |
-| **WF-2**                                   | Measure distance to the outer wall                                                         | ±3 mm across the 1 to 1.5 in clearance band (TBD after bench test)                                                             | Bench test against a ruler          | WF-1        |
+| **WF-1**                                   | Hold clearance to the outer wall while riding it                                           | Target 1.75 in (44 mm); never below 1.25 in (32 mm), measured from the chassis                                                 | Logged wall distance over 3 laps    | SC-6, MC-15 |
+| **WF-2**                                   | Measure distance to the outer wall                                                         | ±3 mm at 51 to 64 mm sensor range, the 1.25 to 1.75 in clearance band (TBD after bench test)                                   | Bench test against a ruler          | WF-1        |
 | **WF-3**                                   | Measure heading relative to the wall                                                       | ≤ 1°                                                                                                                           | Bench test at known angles          | OD-6        |
 | **WF-4**                                   | Update each right-side sensor                                                              | 50 Hz (the VL53L0X’s 20 ms minimum timing budget)                                                                              | Timestamp log                       | MC-04       |
 | **Forward ranging and obstacle detection** |                                                                                            |                                                                                                                                |                                     |             |
-| **RG-1**                                   | Detect an obstacle in the outer lane from at least d<sub>req</sub>                         | d<sub>req</sub> = 0.94 m at the 1 m/s design speed (Analysis)                                                                  | Bench test with the obstacles       | PT-1, MC-05 |
+| **RG-1**                                   | Detect an obstacle in the outer lane from at least d<sub>req</sub>                         | d<sub>req</sub> = 1.13 m at the 1 m/s design speed (Analysis)                                                                  | Bench test with the obstacles       | PT-1, MC-05 |
 | **RG-2**                                   | Report the lane in front as blocked (with distance) or clear                               | ≥ 19 of 20 correct at d<sub>req</sub>                                                                                          | Bench test                          | PT-1        |
 | **RG-3**                                   | Confirm a passed obstacle has cleared the rear bumper before the robot returns to the wall | Rear sensor goes from reading the obstacle to reading the wall behind it, and odometry confirms the robot has traveled past it | Scripted pass test                  | PT-1        |
-| **RG-4**                                   | Mount where sensors see 4 in obstacles and the wall                                        | Per the mounting requirements and Figure 2                                                                                     | Measurement                         | PT-1        |
+| **RG-4**                                   | Mount where sensors see the 4.5 in tall obstacles and the walls                            | Per the mounting requirements and Figure 2                                                                                     | Measurement                         | PT-1        |
 | **RG-5**                                   | Use only Class 1 lasers                                                                    | Class 1 per IEC 60825-1                                                                                                        | Datasheet review                    | SC-4        |
 | **Odometry**                               |                                                                                            |                                                                                                                                |                                     |             |
 | **OD-1**                                   | Measure forward travel, sideways travel, and heading                                       | All three at the OD-3 rate                                                                                                     | Logged data                         | OD-2        |
@@ -43,7 +45,7 @@ Every specification from the conceptual design has a value, a verification metho
 | **OD-6**                                   | Heading error between wall references                                                      | ≤ 1°                                                                                                                           | Spin test; comparison with WF-3     | OD-2        |
 | **OD-7**                                   | Calibrate dead-wheel geometry                                                              | Diameters matched within 0.5%; spacing W known within 0.5%                                                                     | Calibration runs (Analysis)         | OD-6        |
 | **Lap counting**                           |                                                                                            |                                                                                                                                |                                     |             |
-| **LP-1**                                   | Detect each turn and report each completed lap                                             | Lap count correct in 10 of 10 runs                                                                                             | Run logs                            | MC-12       |
+| **LP-1**                                   | Detect each of the four corner turns and report each completed lap                         | Lap count correct in 10 of 10 runs                                                                                             | Run logs                            | MC-12       |
 | **Line sensing (optional)**                |                                                                                            |                                                                                                                                |                                     |             |
 | **LS-1**                                   | If used: detect the center line on the straightaways                                       | ≥ 99% of samples with the array over the line, across 10 passes                                                                | Logged data on the practice board   | OS-4        |
 | **LS-2**                                   | If used: report the line’s offset                                                          | ±3 mm over ±25 mm of offset (TBD)                                                                                              | Bench jig at known offsets          | OD-4        |
@@ -51,34 +53,34 @@ Every specification from the conceptual design has a value, a verification metho
 | **Position estimate and health**           |                                                                                            |                                                                                                                                |                                     |             |
 | **PE-1**                                   | Publish the position estimate and flags to the master control                              | ≥ 50 Hz, ≤ 20 ms latency                                                                                                       | Timestamp log                       | OS-2        |
 | **PE-2**                                   | Never report the lane in front clear unless it was observed clear                          | Zero false “clear” reports in testing                                                                                          | Scripted layouts                    | PT-1, PT-5  |
-| **PE-3**                                   | Position error when parking in the pit box                                                 | ≤ 1.5 in per axis if the box matches the 11 in footprint; a larger box of side B adds (B − 11 in)/2                            | Parking trials (Analysis)           | MC-14       |
+| **PE-3**                                   | Position error when parking in the pit box                                                 | ≤ 2.3 in per axis in the 12 in pit boxes [17], for a 10 in footprint                                                            | Parking trials (Analysis)           | MC-14       |
 | **PE-4**                                   | Detect a failed or silent sensor                                                           | Within 100 ms                                                                                                                  | Disconnect each sensor in turn      | MC-17       |
 
 ### Constraints
 
-| ID       | Constraint                                                                                              | Source                                                                 | Rationale                                                                                                                                         |
-|----------|---------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| **SC-1** | Sensors stay inside the 11.75 in starting envelope                                                      | RS-1; GM1 R01 [1]                                                      | A protruding sensor fails inspection (OS-7).                                                                                                      |
-| **SC-2** | All sensing and processing onboard                                                                      | RS-8; GM1 R18 [1]                                                      | Offboard processing is prohibited.                                                                                                                |
-| **SC-3** | Sensor signals at 3.3 V logic                                                                           | Master controller I/O                                                  | Avoids level shifters on every line.                                                                                                              |
-| **SC-4** | Class 1 lasers only                                                                                     | IEC 60825-1 [10]; GM1 ban on visible lasers [1]                        | Referees and spectators stand at eye level beside the field.                                                                                      |
-| **SC-5** | I2C Fast-mode on all four buses: 400 kHz, rise time ≤ 300 ns, bus capacitance ≤ 400 pF                  | MC-10; NXP UM10204 [9]                                                 | The master control sets bus speeds and this section sizes the pull-ups. I2C3 stays at 400 kHz until the VL53L7CX is tested at 1 MHz.              |
-| **SC-6** | No contact with walls or obstacles on the track                                                         | GM2 scoring [2]                                                        | Contact forfeits that lap’s points. WF-1’s 1 in minimum clearance enforces this. The pit allows wall contact, but the design avoids it there too. |
-| **SC-7** | Subsystem cost stays within its OS-8 share; procured and salvaged parts are reused                      | OS-8; Table 2 (M3, M4); the master control’s socio-economic constraint | Socio-economic: the department funds the project.                                                                                                 |
-| **SC-8** | Pass/fail claims come only from logged test data; borrowed drivers keep their licenses and are credited | IEEE Code of Ethics [14]; the master control’s ethical constraint      | Ethics: performance is reported as measured, and vendor code (ST, CEVA) is used under its license.                                                |
-| **SC-9** | Parts come from Amazon and similar US retailers                                                         | Team purchasing constraint                                             | Socio-economic: limits part choice to breakout boards sold through those retailers.                                                               |
+| ID       | Constraint                                                                                              | Source                                                                 | Rationale                                                                                                                                                            |
+|----------|---------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **SC-1** | Sensors stay inside the 11.75 in starting envelope                                                      | RS-1; GM1 R01 [1]                                                      | A protruding sensor fails inspection (OS-7).                                                                                                                         |
+| **SC-2** | All sensing and processing onboard                                                                      | RS-8; GM1 R18 [1]                                                      | Offboard processing is prohibited.                                                                                                                                   |
+| **SC-3** | Sensor signals at 3.3 V logic                                                                           | Master controller I/O                                                  | Avoids level shifters on every line.                                                                                                                                 |
+| **SC-4** | Class 1 lasers only                                                                                     | IEC 60825-1 [10]; GM1 ban on visible lasers [1]                        | Referees and spectators stand at eye level beside the field.                                                                                                         |
+| **SC-5** | I2C Fast-mode on all four buses: 400 kHz, rise time ≤ 300 ns, bus capacitance ≤ 400 pF                  | MC-10; NXP UM10204 [9]                                                 | The master control sets bus speeds and this section sizes the pull-ups. I2C3 stays at 400 kHz until the VL53L7CX is tested at 1 MHz.                                 |
+| **SC-6** | No contact with walls or obstacles on the track                                                         | GM2 scoring [2]                                                        | Contact forfeits that lap’s points. WF-1’s 1.25 in minimum clearance enforces this along the walls. The pit allows wall contact, but the design avoids it there too. |
+| **SC-7** | Subsystem cost stays within its OS-8 share; procured and salvaged parts are reused                      | OS-8; Table 2 (M3, M4); the master control’s socio-economic constraint | Socio-economic: the department funds the project.                                                                                                                    |
+| **SC-8** | Pass/fail claims come only from logged test data; borrowed drivers keep their licenses and are credited | IEEE Code of Ethics [14]; the master control’s ethical constraint      | Ethics: performance is reported as measured, and vendor code (ST, CEVA) is used under its license.                                                                   |
+| **SC-9** | Parts come from Amazon and similar US retailers                                                         | Team purchasing constraint                                             | Socio-economic: limits part choice to breakout boards sold through those retailers.                                                                                  |
 
 ## Overview of Proposed Solution
 
-The robot rides the outer wall by default, so lateral position and heading come from the wall over most of the track. Riding the wall also keeps the robot about 2 in clear of any obstacle in the inner lane (Analysis), so those obstacles need no detection or avoidance. That leaves the front sensor one job: reporting whether an obstacle is in the outer lane and how far away it is. Figure 1 shows how sensor data flows through the firmware to navigation. The right-side sensors also detect the turns that drive the turn and lap counter. Odometry runs continuously and tracks the robot when the right-side sensors are blind: across wall gaps, while an obstacle blocks the right-side sensors during a lane change, and through the pit stop, where it does most of the work.
+The robot rides the outer wall by default, so lateral position and heading come from the wall over most of the track. Riding the wall keeps the robot mostly in the outer lane, but an 8.2 in wide obstacle in the inner lane can still reach into its path (Analysis). That leaves the front sensor one job: reporting whether anything is in the robot’s path, where it sits across the path, and how far away it is. Figure 1 shows how sensor data flows through the firmware to navigation. At each corner, the front sensor’s distance to the wall ahead sets where the robot turns and corrects its forward position. Odometry runs continuously and tracks the robot when the right-side sensors are blind: along the pit end, which has no wall they can see, while an obstacle blocks the right-side sensors during a lane change, and through the pit stop, where it does most of the work.
 
 <img width="2079" height="1094" alt="fig1-block-diagram" src="https://github.com/user-attachments/assets/b448ebb8-75e3-49da-a419-5a28a13713d4" />
 
 *Figure 1. Sensing subsystem block diagram*
 
-Figure 2 shows where each part sits on the robot while it rides the outer wall at the 1.5 in target clearance. The front sensor sits centered at the front of the chassis. The three VL53L0Xs sit at the front, middle, and rear of the right side, recessed about 2 cm behind the side panel. The two forward-rolling dead wheels are set wide apart near the edges of the robot, and the sideways-rolling wheel and the BNO085 both sit near the center of rotation. The optional line array sits over the center line at the left edge. The robot outline is a placeholder until the mechanical team settles the chassis design.
+Figure 2 shows where each part sits on the robot while it rides the outer wall at the 1.75 in target clearance. The front sensor sits centered at the front of the chassis. The three VL53L0Xs sit at the front, middle, and rear of the right side, recessed about 3/4 in behind the side panel. The two forward-rolling dead wheels are set wide apart near the edges of the robot, and the sideways-rolling wheel and the BNO085 both sit near the center of rotation. The optional line array sits at the left edge, over the center line along the long sides. The robot outline is a placeholder until the mechanical team settles the chassis design.
 
-<img width="1777" height="1570" alt="fig2-sensor-placement" src="https://github.com/user-attachments/assets/e0c4deb4-fb05-487f-a9bc-28f63c5f4e6e" />
+<img width="1797" height="1500" alt="fig_place" src="https://github.com/user-attachments/assets/1572f16b-7c9c-4f1c-9897-0be87a4a69ff" />
 
 *Figure 2. Sensor placement, top view*
 
@@ -86,37 +88,37 @@ Figure 2 shows where each part sits on the robot while it rides the outer wall a
 
 The dead wheels update odometry at 500 Hz. When all three right-side sensors see the wall, their 50 Hz readings correct lateral position and heading through a complementary filter. When the wall is out of view, the IMU handles heading. If the line array is used, it cross-checks the lateral position on the straightaways. The front sensor runs at 15 Hz and feeds the obstacle check.
 
-Forward position along the track comes from odometry and is corrected at each turn entry and exit and at expected wall gaps such as the pit entrance. Odometry is not reset from the AprilTag each lap.
+Forward position along the track comes from odometry and is corrected at each corner, where the front sensor measures the distance to the wall ahead. Odometry is not reset from the AprilTag each lap.
 
 ### Obstacle check and lane change
 
-Riding the wall puts any obstacle in the outer lane almost directly ahead, so it stays in the front sensor’s view until the robot is close. A zone counts as blocked when it reads shorter than its expected distance (the floor baseline or the predicted wall) by more than a set margin (TBD) for three consecutive frames. A confirmed block sets the master control’s obstacle flag. The check compares against an expected distance because a fixed distance threshold would also trip on the wall ahead at every turn.
+Riding the wall puts any obstacle in the outer lane almost directly ahead, so it stays in the front sensor’s view until the robot is close. Only zones inside the robot’s path, its width plus a margin (TBD), are checked, so an inner-lane obstacle counts only if it reaches into that path. A zone counts as blocked when it reads shorter than its expected distance (the floor baseline or the predicted wall) by more than a set margin (TBD) for three consecutive frames. A confirmed block sets the master control’s obstacle flag, and the blocked zones’ columns give the obstacle’s left and right edges. The check compares against an expected distance because a fixed distance threshold would also trip on the wall ahead at every corner.
 
-When the obstacle flag is set, the master control runs the lane change from this subsystem’s outputs:
+When the obstacle flag is set, the master control uses the obstacle’s edges to choose a response. For an obstacle in the outer lane, it runs the lane change:
 
-1. Strafe left about 7.5 in, so the robot’s right edge clears the obstacle’s far face by 1 in (Analysis).
-1. Drive past the obstacle. The right-side sensors read the obstacle’s face at about 1 in, front to rear.
+1. Strafe left until the robot’s right edge clears the obstacle’s far side by 1 in, about 7.5 to 10 in depending on where the obstacle sits in its lane (Analysis).
+1. Drive past the obstacle. The right-side sensors see its side at about 1 in, front to rear.
 1. Return to the outer wall only after the rear-clear flag is set (RG-3).
 
-The lane change relies on there being at most one obstacle per quadrant, which still needs to be verified against GM2 [2].
+For an inner-lane obstacle that reaches into the path, the robot moves toward the wall, down to the WF-1 minimum, and passes if that clears it; otherwise it slows and stops (PE-2). The lane change only works if no inner-lane obstacle sits beside the outer-lane obstacle being passed. The build guide only says that at least one obstacle goes in each lane [17], so the placement rules in GM2 [2] still need to be checked.
 
 ### Turn and lap counting
 
-Inside a turn, the end sensors read closer to the wall than the middle sensor by a predictable amount (Analysis). The counter marks a turn entry when that difference appears and a turn exit when it disappears, using only samples where all three sensors see the wall. A lap is complete once the full set of turns in GM2’s layout has been seen and odometry agrees that the robot is near the start line.
+Riding the outer wall counterclockwise, the robot makes one 90° left turn at each corner of the racecourse, four per lap. Approaching three of the corners, the front sensor ranges the wall ahead, which tells the master control where to turn (Analysis) and corrects the robot’s forward position. The fourth corner, where the robot turns onto the pit end, has an opening ahead instead of a wall, so its turn point comes from odometry. The counter marks a turn complete when the heading from odometry and the IMU has advanced 90° since the previous turn. After three of the turns, the right-side sensors find the new wall; along the pit end they see only the openings and the low divider.
 
-The lap event sets the master control’s lap flag. The master control’s pseudocode currently expects that flag from a lap-gate sensor that is never defined, so this event replaces it. If GM2 marks the finish line on the floor, the line array can also confirm each crossing.
+A lap is complete after four turns, once odometry places the robot past the finish line at the pit end. The lap event sets the master control’s lap flag. The master control’s pseudocode currently expects that flag from a lap-gate sensor that is never defined, so this event replaces it. If the robot instead followed the octagonal center line with the line array, each lap would be eight 45° turns, and the same counter would work with a 45° step.
 
 ### Pit stop and parking
 
-The pit entrance shows up as an expected gap in the outer wall and serves as a forward-position reference. Parking has to leave at least 75% of the footprint in the assigned box (MC-14), which sets PE-3’s position tolerance. The pit maneuver itself is TBD until the pit geometry from GM2 is added here.
+The pit area is reached through the two 15 in openings at the pit end [17]. The right-side sensors cannot see the 1 in tall divider between the openings, so odometry and the IMU track the robot into the pit. Parking has to leave at least 75% of the footprint in the assigned box (MC-14), which sets PE-3’s position tolerance for the 12 in pit boxes. The pit maneuver itself is TBD until the pit rules from GM2 are added here.
 
 ### Changes since the conceptual design
 
 1. The robot rides the outer wall counterclockwise instead of following the center line.
-1. All side ranging moves to the right side, with three VL53L0Xs replacing one sensor per side. Each is recessed about 2 cm behind the side panel because the VL53L0X is least accurate at short range and the robot rides only 1 to 1.5 in from the wall.
+1. All side ranging moves to the right side, with three VL53L0Xs replacing one sensor per side. Each is recessed about 3/4 in behind the side panel, so it stays at least 50 mm from the wall while the chassis rides 1.25 to 1.75 in away.
 1. Every I2C device keeps its default address, and the master control’s four-bus layout keeps devices with the same address on separate buses, so the multiplexer and XSHUT re-addressing are no longer needed.
-1. The front sensor only checks the outer lane and sets the obstacle flag. The two-lane classifier and quadrant table are removed.
-1. Turn and lap counting moves into this subsystem, and turns replace the per-lap AprilTag reset as forward-position references.
+1. The front sensor only checks the robot’s path and sets the obstacle flag. The two-lane classifier and quadrant table are removed.
+1. Turn and lap counting moves into this subsystem. Turns are counted from heading, and the wall ahead at each corner replaces the per-lap AprilTag reset as the forward-position reference.
 1. The line array becomes optional and moves to the left edge.
 1. The BNO085 goes from an optional addition to a standard second heading source.
 1. The front sensor is still the VL53L7CX rather than a fan of single-point sensors, because a VL53L0X averages every return in its 25° cone, so a small obstacle blends in with the wall behind it [12].
@@ -145,18 +147,19 @@ The BNO085 reports its Game Rotation Vector at 100 Hz, twice the wall-correction
 
 ### Software outputs to the master control
 
-| Field                      | Units                                        | Rate         | Notes                                                                          |
-|----------------------------|----------------------------------------------|--------------|--------------------------------------------------------------------------------|
-| **x, y**                   | m, track frame                               | 500 Hz       | Origin at the start box (TBD)                                                  |
-| **Heading**                | rad                                          | 500 Hz       | —                                                                              |
-| **Wall distance**          | mm, from the robot’s right side              | 50 Hz        | One value per sensor plus the combined clearance; valid flags                  |
-| **Heading to wall**        | rad                                          | 50 Hz        | Valid only when all three sensors see the wall                                 |
-| **Lane ahead**             | BLOCKED with distance (m), CLEAR, or UNKNOWN | 15 Hz        | BLOCKED sets the master control’s obstacle flag; UNKNOWN until observed (PE-2) |
-| **Rear clear**             | Boolean                                      | 50 Hz        | Gates the return to the wall (RG-3)                                            |
-| **Turn and lap events**    | Event with count                             | On event     | A lap event sets the master control’s lap flag (LP-1)                          |
-| **Line offset (optional)** | mm                                           | 100 Hz       | Valid flag                                                                     |
-| **Health**                 | Bitfield, one bit per sensor                 | 500 Hz       | Set within 100 ms of a NACK, timeout, or implausible data (PE-4)               |
-| **Timestamp**              | ms since start                               | Every update | —                                                                              |
+| Field                      | Units                                                                                                   | Rate         | Notes                                                                          |
+|----------------------------|---------------------------------------------------------------------------------------------------------|--------------|--------------------------------------------------------------------------------|
+| **x, y**                   | m, track frame                                                                                          | 500 Hz       | Origin at the start box (TBD)                                                  |
+| **Heading**                | rad                                                                                                     | 500 Hz       | —                                                                              |
+| **Wall distance**          | mm, from the robot’s right side                                                                         | 50 Hz        | One value per sensor plus the combined clearance; valid flags                  |
+| **Heading to wall**        | rad                                                                                                     | 50 Hz        | Valid only when all three sensors see the wall                                 |
+| **Lane ahead**             | BLOCKED with distance (m) and the obstacle’s left and right edges (mm from the wall), CLEAR, or UNKNOWN | 15 Hz        | BLOCKED sets the master control’s obstacle flag; UNKNOWN until observed (PE-2) |
+| **Wall ahead**             | m                                                                                                       | 15 Hz        | Distance to the wall ahead when approaching a corner; valid flag               |
+| **Rear clear**             | Boolean                                                                                                 | 50 Hz        | Gates the return to the wall (RG-3)                                            |
+| **Turn and lap events**    | Event with count                                                                                        | On event     | A lap event sets the master control’s lap flag (LP-1)                          |
+| **Line offset (optional)** | mm                                                                                                      | 100 Hz       | Valid flag                                                                     |
+| **Health**                 | Bitfield, one bit per sensor                                                                            | 500 Hz       | Set within 100 ms of a NACK, timeout, or implausible data (PE-4)               |
+| **Timestamp**              | ms since start                                                                                          | Every update | —                                                                              |
 
 From the master control, the subsystem receives a mode command (CALIBRATE, RUN, STOP) and a command to reset the position estimate to the start position.
 
@@ -165,7 +168,8 @@ From the master control, the subsystem receives a mode command (CALIBRATE, RUN, 
 **Master control.** The output fields above replace the pseudocode’s ToF-threshold and lap-gate interrupts. To keep the two documents consistent, the master control design needs:
 
 - MC-04, MC-05, MC-06, MC-10, and MC-17 to cite WF-4, RG-1, OD-3, SC-5, and PE-4.
-- The avoid-obstacle flowchart to end with a return to the outer wall, gated by the rear-clear flag.
+- The avoid-obstacle flowchart to handle both cases under Obstacle check and lane change, and to end with a return to the outer wall gated by the rear-clear flag.
+- A corner turn that rotates only once the robot is about 2.6 in (TBD) from both walls, so its corners clear the walls (Analysis).
 - A single BNO085 reset pin; both PB2 and PG1 currently appear.
 - Two GPIOs for the VL53L7CX: INT on an EXTI input and I2C_RST as an output.
 - Nine GPIOs and a microsecond timer if the line array stays (TIM7 is unallocated).
@@ -179,13 +183,13 @@ From the master control, the subsystem receives a mode command (CALIBRATE, RUN, 
 
 ### Mounting requirements for the mechanical team
 
-- **Front sensor:** centered at the front of the robot, about 2 in above the floor (TBD), tilt TBD. Nothing may sit in its 60° × 60° view, including the tire scoop, so it sees 4 in obstacles and floor returns stay manageable.
-- **Right VL53L0X ×3:** front, middle, and rear of the right side, at least 8 in apart end to end, level, about 2 in high, and recessed about 2 cm (TBD) behind the side panel. Heading resolution grows with spacing, and the recess keeps the VL53L0X out of its least accurate short range.
-- **QTR array (optional):** left edge, over the center line while riding the wall, about 5 mm above the floor, Pololu’s optimal sensing distance [3].
+- **Front sensor:** centered at the front of the robot, about 2 in above the floor (TBD), tilt TBD. No part of the robot may sit in its 60° × 60° field of view, to avoid false positives.
+- **Right VL53L0X ×3:** front, middle, and rear of the right side, at least 8 in apart end to end, aimed perpendicular to the wall, about 2 in above the floor, and recessed about 3/4 in (2 cm, TBD) behind the side panel. The recess keeps each sensor at least 50 mm from the wall at the 1.25 in minimum clearance. Each recess opening must be wide enough to clear the sensor’s 25° cone.
+- **QTR array (optional):** left edge, over the center line along the long sides while riding the wall, about 5 mm above the floor, Pololu’s optimal sensing distance [3].
 - **Forward dead wheels ×2:** spring-loaded and as far apart laterally as the chassis allows (OD-6).
-- **Lateral dead wheel:** spring-loaded and as close as possible to the center of rotation, which shrinks the rotation term in the odometry model.
+- **Lateral dead wheel:** spring-loaded and as close as possible to the center of rotation.
 - **BNO085:** rigidly mounted near the center of rotation.
-- **Keep-outs:** no wheels, bumpers, or mechanisms inside any sensor’s view, to prevent false returns.
+- **Keep-outs:** no part of the mechanical design may block any sensor’s view.
 
 One open question is which team builds the dead-wheel pods.
 
@@ -280,33 +284,37 @@ At the 1 m/s design speed, the analysis below shows that the selected sensors me
 
 ### Wall-following geometry
 
-The front and rear right-side sensors, spaced L<sub>s</sub> apart, give the robot’s heading relative to the wall. The middle sensor separates heading error from wall curvature: inside a curved wall of radius R, the end sensors read closer than the middle by the depth of the arc.
+The front and rear right-side sensors, spaced L<sub>s</sub> apart, give the robot’s heading relative to the wall:
 
 ```math
-\theta = \arctan\frac{d_{f} - d_{r}}{L_{s}}\quad\quad s = \frac{\left( L_{s}/2 \right)^{2}}{2R}
+\theta = \arctan\frac{d_{f} - d_{r}}{L_{s}}
 ```
 
-With L<sub>s</sub> = 8 in (20 cm, TBD) and ±3 mm of random error per reading, one sample gives about 1.2° of heading error. Averaging four samples (80 ms at 50 Hz) halves that to about 0.6°, inside WF-3. A 1° heading error swings the robot’s front corner about 5 mm over its 11 in length. The 1.5 in target sits 0.5 in (13 mm) above the 1 in minimum, so that swing plus WF-2’s ±3 mm ranging error (8 mm in all) still leaves about 5 mm of margin, which meets WF-1.
+Every wall on the racecourse is straight, so the three readings should fall on one line. The middle sensor checks that: a reading off the line through the other two marks an obstacle’s side, a wall end, or a failing sensor, and that sample is dropped. It also keeps distance and heading available, at half the spacing, if an end sensor fails.
+
+With L<sub>s</sub> = 8 in (20 cm, TBD) and ±3 mm of random error per reading, one sample gives about 1.2° of heading error. Averaging four samples (80 ms at 50 Hz) halves that to about 0.6°, inside WF-3. A 1° heading error swings the robot’s front corner about 4.5 mm over its 10 in length. The 1.75 in target sits 0.5 in (13 mm) above the 1.25 in minimum, so that swing plus WF-2’s ±3 mm ranging error (7.5 mm in all) still leaves about 5 mm of margin, which meets WF-1.
 
 ### Sensor range at the wall
 
-The VL53L0X is least accurate at very short range, so each right-side sensor is recessed about 2 cm (TBD) behind the side panel. At the 1.5 in (38 mm) target clearance the sensor then reads about 58 mm, and about 45 mm at the 1 in minimum; firmware subtracts the recess to get the clearance. ST’s datasheet gives ranging accuracy only at 40 cm and beyond [5], so WF-2’s ±3 mm across this band has to be confirmed on the bench.
+The VL53L0X is least accurate at very short range, and the team uses 50 mm (about 2 in) as its shortest accurate reading (TBD from the bench test). Each right-side sensor is recessed about 3/4 in (2 cm, TBD) behind the side panel, so at the 1.75 in target clearance it reads about 64 mm, and about 51 mm at the 1.25 in minimum; firmware subtracts the recess to get the clearance. ST’s datasheet gives ranging accuracy only at 40 cm and beyond [5], so WF-2’s ±3 mm across this band has to be confirmed on the bench.
 
-During a lane change the side panel is about 9 in (230 mm) from the wall, still inside the VL53L0X’s range, so the right-side sensors keep reading the wall until the obstacle passes between them and the wall. During the pass the obstacle’s far face sits about 1 in from the right side, and the odometry budget below shows only about 3 mm of dead-reckoning drift over a lane change.
+During a lane change the side panel is about 10.4 to 11.6 in (265 to 295 mm) from the wall, still inside the VL53L0X’s range, so the right-side sensors keep reading the wall until the obstacle passes between them and the wall. During the pass they see the obstacle’s side at about 44 mm (1 in plus the recess). That is under the 50 mm floor, which is enough to detect the obstacle but not to range off it, so position during the pass comes from odometry, which drifts only about 3 mm over a lane change (Odometry error budget).
 
 ### Rear-clear check
 
-As the rear sensor’s beam passes the obstacle’s trailing edge, its reading jumps from the obstacle’s face (about 45 mm including the recess) to the wall behind it (about 250 mm). The rear-clear flag sets only after that jump and after odometry shows a further d<sub>rb</sub> of travel, where d<sub>rb</sub> is the distance from the rear sensor to the rear bumper plus a margin (TBD from mounting). A failed sensor cannot fake this, because a fault shows up as an I2C error or timeout instead of a valid range reading.
+As the rear sensor’s beam passes the obstacle’s trailing edge, its reading jumps from the obstacle’s side (about 44 mm including the recess) to the wall behind it (about 285 to 315 mm). The rear-clear flag sets only after that jump and after odometry shows a further d<sub>rb</sub> of travel, where d<sub>rb</sub> is the distance from the rear sensor to the rear bumper plus a margin (TBD from mounting). A failed sensor cannot fake this, because a fault shows up as an I2C error or timeout instead of a valid range reading.
 
 ### Lane change geometry
 
-Each obstacle is about 4 in wide and sits 4 in from a wall (verify against GM2 Appendix E [2]), so an outer-lane obstacle spans 4 to 8 in from the outer wall. Riding at clearance c, the robot has to shift its right edge past the obstacle’s far face plus a margin m:
+On the long sides, the outer wall’s face sits about 22.8 in from the center divider, and the 1 in center line runs about 11 in from the wall. That leaves an outer lane about 10.6 in wide and an inner lane about 11.2 in wide (scaled from the build guide’s drawing [17], about ±0.25 in; confirm against GM2). The obstacles are about 8.2 in wide [17], so an outer-lane obstacle’s far side sits anywhere from about 9.4 in from the wall (centered in the lane) to 10.6 in (against the center line). Riding at clearance c, the robot has to shift its right edge past the far side x<sub>f</sub> plus a margin m:
 
 ```math
-\Delta y = 8\ \text{in} + m - c = 8 + 1 - 1.5 = 7.5\ \text{in}
+\Delta y = x_{f} + m - c = 10.6 + 1 - 1.75 \approx 9.85\ \text{in}
 ```
 
-The robot’s right edge then sits 9 in from the outer wall, so an 11 in robot spans 9 to 20 in and the right-side sensors read the obstacle’s far face at about 1 in during the pass. On a straightaway about 22.5 in wide (TBD), that leaves about 2.5 in to the center rail. An obstacle in the inner lane at the same spot would sit 14.5 to 18.5 in from the outer wall and leave no room to pass, which is why the lane change requires at most one obstacle per quadrant.
+That is the worst case; a centered obstacle needs about 7.65 in. During the pass the robot’s right edge sits 10.4 to 11.6 in from the wall, so a 10 in robot reaches 20.4 to 21.6 in, leaving about 2.4 to 1.2 in to the center divider.
+
+Riding the wall clears most inner-lane placements, but not all of them. A 10 in robot at the 1.75 in target reaches 11.75 in from the wall. An inner-lane obstacle centered in its lane starts about 13.1 in out, which leaves about 1.35 in; one pushed against the center line starts about 11.6 in out and overlaps the robot by about 0.15 in. Moving to the 1.25 in minimum clears even that case by about 0.35 in. These clearances assume the 10 in minimum chassis; every inch wider takes an inch from both the inner-lane clearance and the room beside the center divider.
 
 ### Detection distance d<sub>req</sub>
 
@@ -319,43 +327,47 @@ d_{req} = v_{\max}\left( t_{lc} + t_{s} \right) + d_{m}
 where:
 
 - v<sub>max</sub> = 1.0 m/s is the design ceiling (PT-4 implies an average under 0.14 m/s);
-- t<sub>lc</sub> = 0.64 s is the time to strafe 7.5 in (0.19 m) at an assumed 0.3 m/s, to be confirmed by motor control;
+- t<sub>lc</sub> = 0.83 s is the time to strafe the worst-case 9.85 in (0.25 m) at an assumed 0.3 m/s, to be confirmed by motor control;
 - t<sub>s</sub> = 0.20 s is the three-frame confirmation at 15 Hz; and
 - d<sub>m</sub> = 0.10 m is a chosen margin.
 
-That gives d<sub>req</sub> = 0.94 m at 1 m/s, or 0.52 m at 0.5 m/s. MC-05 uses the same formula and should cite this value. The front sensor ranges to 3.5 m, about 3.7 times d<sub>req</sub>, so RG-1 has ample margin. Riding at 1.5 in puts the robot’s centerline 7 in from the wall, inside the 4 to 8 in band an outer-lane obstacle occupies, so the obstacle sits almost dead ahead and stays in view until the robot is within inches of it. At d<sub>req</sub> one zone is about 12 cm wide, slightly wider than an obstacle.
+That gives d<sub>req</sub> = 1.13 m at 1 m/s, or 0.62 m at 0.5 m/s. MC-05 uses the same formula and should cite this value. The front sensor ranges to 3.5 m, about 3.1 times d<sub>req</sub>, so RG-1 has ample margin. Riding at 1.75 in puts the robot’s centerline 6.75 in from the wall, inside the space an outer-lane obstacle occupies, so the obstacle sits almost dead ahead and stays in view until the robot is within inches of it. At d<sub>req</sub> one zone is about 15 cm wide, so an 8.2 in (21 cm) obstacle spans about one and a half zones.
 
 ### Vertical field of view
 
-The front sensor’s view is also 60° vertically, so with a level mount the lower four rows look at the floor. The table below shows what each row sees at a 5 cm (2 in) mount height:
+The front sensor’s view is also 60° vertically, so with a level mount the lower four rows look at the floor. The table below shows what each row sees at a 5 cm (2 in) mount height, with the 4.5 in (11.4 cm) obstacles [17]:
 
-| Zone row (from top) | Center angle   | What it sees                         |
-|---------------------|----------------|--------------------------------------|
-| 1, 2                | 26° and 19° up | Over every obstacle; masked          |
-| 3                   | 11° up         | Obstacle tops within about 25 cm     |
-| 4                   | 4° up          | Obstacle tops out to d<sub>req</sub> |
-| 5                   | 4° down        | Floor from about 76 cm out           |
-| 6                   | 11° down       | Floor from about 25 cm out           |
-| 7                   | 19° down       | Floor from about 15 cm out           |
-| 8                   | 26° down       | Floor from about 10 cm out           |
+| Zone row (from top) | Center angle   | What it sees                                        |
+|---------------------|----------------|-----------------------------------------------------|
+| 1, 2                | 26° and 19° up | Over every obstacle beyond about 19 cm; masked      |
+| 3                   | 11° up         | Obstacle tops within about 32 cm                    |
+| 4                   | 4° up          | Obstacles at every range; filled within about 0.5 m |
+| 5                   | 4° down        | Floor from about 76 cm out                          |
+| 6                   | 11° down       | Floor from about 25 cm out                          |
+| 7                   | 19° down       | Floor from about 15 cm out                          |
+| 8                   | 26° down       | Floor from about 10 cm out                          |
 
-Any obstacle closer than a row’s floor intercept reads shorter than that row’s floor baseline, which is captured at startup. At d<sub>req</sub> the obstacle’s top and bottom sit about 3° above and below the sensor axis, so it fills about 40% of rows 4 and 5. By 0.6 m it fills about two-thirds. The final mount height and tilt are TBD from the bench test (RG-4).
+Any obstacle closer than a row’s floor intercept reads shorter than that row’s floor baseline, which is captured at startup. At d<sub>req</sub> the obstacle’s top sits about 3° above the sensor axis and its bottom about 3° below, so it fills about 40% of row 4 and a third of row 5. By 0.6 m it fills most of both. The walls are 1×4 boards about 3.5 in tall [17], so the wall ahead at a corner shows up in rows 4 and 5 from about 0.6 m out, which is where the corner fix comes from. The final mount height and tilt are TBD from the bench test (RG-4).
 
 ### Turn and lap detection
 
-With a 2 ft wall radius (TBD from GM2), the depth of the arc is about 8 mm, well above the reading noise. The counter declares a turn entry when the middle reading exceeds the mean of the end readings by more than s/2 for five consecutive samples (0.1 s at 50 Hz), and a turn exit when the difference falls back below s/2. Only samples where all three sensors see the wall are evaluated, so a passing obstacle or a wall gap cannot fake a turn.
+Each corner is a 90° left turn. The counter declares a turn complete when the heading has advanced 90° ± 10° (TBD) since the previous turn and the robot has settled on its new heading. OD-7 calibrates the dead-wheel spacing within 0.5%, which limits wheel heading error to about 0.5° per turn, and the BNO085 gives an independent check, so drift cannot make the counter miss a turn or count one twice. The right-side sensors reset heading along every wall except the pit end, so heading error does not build up from lap to lap.
 
-A lap requires the full set of GM2 turns plus an odometry distance traveled within 10% of the lap length (TBD). That way one missed or extra turn cannot miscount a lap (LP-1).
+A lap requires four turns plus an odometry distance within 10% of the lap length, about 4.4 m along the robot’s centerline (TBD). That way one missed or extra turn cannot miscount a lap (LP-1).
+
+### Corner geometry
+
+If the robot rotates in place to turn, its corners sweep a circle of radius a/√2, about 7.1 in for a 10 in square. Riding at the 1.75 in target puts the robot’s center only 6.75 in from the wall beside it, so rotating there would hit the wall. The robot has to stop with about 2.6 in of clearance to both walls (a 0.5 in margin, TBD), rotate, and then return to the target clearance. The front sensor measures the distance to the wall ahead and the right-side sensors measure the distance to the wall beside, so both clearances are measured directly at the two corners away from the pit. At the two pit-end corners, one of them comes from odometry.
 
 ### Odometry error budget
 
-Encoder resolution is not a limiting factor, since a 35 mm wheel rolls 0.027 mm per AS5600 count. The wall corrects lateral position and heading at 50 Hz wherever it is visible, so dead reckoning only has to track the robot through a lane change and across wall gaps. Lateral error from a wheel-diameter mismatch ε grows with the square of the distance D traveled since the last correction, for dead-wheel spacing W:
+Encoder resolution is not a limiting factor, since a 35 mm wheel rolls 0.027 mm per AS5600 count. The wall corrects lateral position and heading at 50 Hz wherever it is visible, so dead reckoning only has to track the robot through a lane change and along the pit end. Lateral error from a wheel-diameter mismatch ε grows with the square of the distance D traveled since the last correction, for dead-wheel spacing W:
 
 ```math
 y_{err} = \frac{\varepsilon\, D^{2}}{2W}
 ```
 
-A lane change covers about 0.5 m (obstacle, robot, and margin, TBD). With ε = 0.5% and W = 0.20 m (TBD), the error at the end of a lane change is about 3 mm, inside OD-2’s ±1 cm. During the pass the right-side sensors also range off the obstacle’s face, which sits a known distance from the wall. By comparison, 3 m of uncorrected dead reckoning would give about 11 cm of error, which is why the wall references matter more than calibration. OD-7 still requires calibration within 0.5% using Borenstein’s UMBmark procedure [11], and the BNO085 handles heading across gaps.
+A lane change covers about 0.52 m (the 8.55 in obstacle, the robot, and margin, TBD). With ε = 0.5% and W = 0.20 m (TBD), the error at the end of a lane change is about 3 mm, inside OD-2’s ±1 cm. Along the pit end the robot travels about 0.85 m with no wall on its right, which gives about 9 mm; a 1° heading error over that stretch adds about 15 mm, still small against the 1.75 in clearance. By comparison, 3 m of uncorrected dead reckoning would give about 11 cm of error, which is why the wall references matter more than calibration. OD-7 still requires calibration within 0.5% using Borenstein’s UMBmark procedure [11], and the BNO085 handles heading across gaps.
 
 ### Sampling and I2C timing
 
@@ -389,7 +401,7 @@ For a square footprint of side a in a box of the same size, offsets e<sub>x</sub
 e \leq \left( 1 - \sqrt{0.75} \right)a \approx 0.13\, a
 ```
 
-For an 11 in robot that is about 1.5 in per axis (PE-3). A box of side B larger than the robot adds (B − a)/2 to each axis. Heading error trims this slightly, and the pit geometry from GM2 will finalize it.
+For a 10 in robot that is about 1.3 in per axis. A box of side B larger than the robot adds (B − a)/2 to each axis. The build guide’s pit boxes are about 12 in square [17], which gives about 2.3 in per axis (PE-3). Heading error trims this slightly.
 
 ### Power budget (3.3 V rail)
 
@@ -418,18 +430,19 @@ With T = 2 ms (the 500 Hz tick) and a starting τ of 0.5 s, α ≈ 0.996. τ has
 
 ### Failure modes
 
-| Failure                                                       | Detection                                                              | Response                                                                                                                                      |
-|---------------------------------------------------------------|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| **Sensor NACK or timeout**                                    | I2C error, or no new data within 100 ms (PE-4, MC-17)                  | Mark invalid, set its health bit, recover the bus, retry; apply the matching fallback below                                                   |
-| **Front sensor lost, or lane not yet observed**               | Health bit, or no valid frame covering the lane                        | Report UNKNOWN; the master control slows or stops (PE-2)                                                                                      |
-| **One right-side sensor lost**                                | Health bit                                                             | Remaining sensors give distance; heading needs front and rear, otherwise the IMU; turn counting pauses                                        |
-| **All right-side sensors lost**                               | Health bits                                                            | Odometry and IMU only; the master control reduces speed                                                                                       |
-| **I2C4 held low by the BNO085**                               | Bus timeout                                                            | Lose the IMU, lateral wheel, and middle sensor; heading from the forward wheels and the front and rear right-side sensors; laps from odometry |
-| **Wall gap outside a lane change (pit entrance or wall end)** | All three right-side sensors jump to a far reading or report no target | Expected gap: forward-position reference. Unexpected: hold on odometry and IMU; flag the master control                                       |
-| **Clearance approaching the WF-1 minimum**                    | Combined clearance under 1.25 in (32 mm, TBD)                          | Flag the master control to strafe away before the 1 in minimum                                                                                |
-| **Dead wheel lifts or slips**                                 | Wheel heading disagrees with wall heading or IMU by more than 2°       | Flag; trust the wall or IMU heading                                                                                                           |
-| **False forward return (floor or wall)**                      | Matches the baseline, or fails the three-frame confirmation            | Ignored                                                                                                                                       |
-| **Device missing at startup**                                 | No answer at its expected address                                      | Retry; withhold the ready indicator (OS-5)                                                                                                    |
+| Failure                                         | Detection                                                              | Response                                                                                                                                      |
+|-------------------------------------------------|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| **Sensor NACK or timeout**                      | I2C error, or no new data within 100 ms (PE-4, MC-17)                  | Mark invalid, set its health bit, recover the bus, retry; apply the matching fallback below                                                   |
+| **Front sensor lost, or lane not yet observed** | Health bit, or no valid frame covering the lane                        | Report UNKNOWN; the master control slows or stops (PE-2)                                                                                      |
+| **One right-side sensor lost**                  | Health bit                                                             | Remaining two give distance and heading (at half the spacing if an end sensor is lost); turn counting continues on heading                    |
+| **All right-side sensors lost**                 | Health bits                                                            | Odometry and IMU only; the master control reduces speed                                                                                       |
+| **I2C4 held low by the BNO085**                 | Bus timeout                                                            | Lose the IMU, lateral wheel, and middle sensor; heading from the forward wheels and the front and rear right-side sensors; laps from odometry |
+| **Wall gap outside a lane change**              | All three right-side sensors jump to a far reading or report no target | Pit end: expected; odometry and IMU. Anywhere else: hold on odometry and IMU; flag the master control                                         |
+| **No wall ahead at a corner**                   | Front sensor finds no wall where one is expected                       | Take the turn point from odometry                                                                                                             |
+| **Clearance approaching the WF-1 minimum**      | Combined clearance under 1.5 in (38 mm, TBD)                           | Flag the master control to strafe away before the 1.25 in minimum                                                                             |
+| **Dead wheel lifts or slips**                   | Wheel heading disagrees with wall heading or IMU by more than 2°       | Flag; trust the wall or IMU heading                                                                                                           |
+| **False forward return (floor or wall)**        | Matches the baseline, or fails the three-frame confirmation            | Ignored                                                                                                                                       |
+| **Device missing at startup**                   | No answer at its expected address                                      | Retry; withhold the ready indicator (OS-5)                                                                                                    |
 
 ### Laser safety
 
@@ -437,23 +450,23 @@ ST rates both the VL53L0X and the VL53L7CX as Class 1 laser devices under IEC 60
 
 ### Compliance summary
 
-| Specification        | Status                                                                                                                         |
-|----------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| **WF-1**             | Met by analysis (5 mm corner swing plus 3 mm ranging error, inside the 13 mm margin above the 1 in minimum); 3-lap log pending |
-| **WF-2**             | Pending bench test (ST gives no accuracy figure in the 45 to 58 mm range)                                                      |
-| **WF-3**             | Met by analysis (about 0.6° with four-sample averaging); bench test pending                                                    |
-| **WF-4**             | Met by design at the 20 ms minimum timing budget; accuracy at that budget pending bench test                                   |
-| **RG-1**             | Met by analysis (about 3.7× range margin); bench test pending                                                                  |
-| **RG-2, RG-3**       | Pending bench and pass tests                                                                                                   |
-| **OD-2**             | Met by analysis (about 3 mm over a lane change)                                                                                |
-| **OD-3**             | Met: 500 Hz against 18.2 Hz required                                                                                           |
-| **OD-6**             | Met through wall references; IMU covers gaps                                                                                   |
-| **LP-1**             | Pending run logs                                                                                                               |
-| **PE-1, PE-2, PE-4** | Met by design; latency, scripted, and disconnect tests pending                                                                 |
-| **PE-3**             | Pending pit geometry from GM2                                                                                                  |
-| **RG-5, SC-4**       | Met by datasheet rating                                                                                                        |
-| **SC-5**             | Met by analysis; bus capacitance to be measured                                                                                |
-| **LS-1 to LS-3**     | Apply only if the line array is used                                                                                           |
+| Specification        | Status                                                                                                                            |
+|----------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| **WF-1**             | Met by analysis (4.5 mm corner swing plus 3 mm ranging error, inside the 13 mm margin above the 1.25 in minimum); 3-lap log pending |
+| **WF-2**             | Pending bench test (ST gives no accuracy figure in the 51 to 64 mm range)                                                         |
+| **WF-3**             | Met by analysis (about 0.6° with four-sample averaging); bench test pending                                                       |
+| **WF-4**             | Met by design at the 20 ms minimum timing budget; accuracy at that budget pending bench test                                      |
+| **RG-1**             | Met by analysis (about 3.1× range margin); bench test pending                                                                     |
+| **RG-2, RG-3**       | Pending bench and pass tests                                                                                                      |
+| **OD-2**             | Met by analysis (about 3 mm over a lane change)                                                                                   |
+| **OD-3**             | Met: 500 Hz against 18.2 Hz required                                                                                              |
+| **OD-6**             | Met through wall references; IMU covers gaps                                                                                      |
+| **LP-1**             | Pending run logs                                                                                                                  |
+| **PE-1, PE-2, PE-4** | Met by design; latency, scripted, and disconnect tests pending                                                                    |
+| **PE-3**             | Pending parking trials (about 2.3 in per axis allowed)                                                                              |
+| **RG-5, SC-4**       | Met by datasheet rating                                                                                                           |
+| **SC-5**             | Met by analysis; bus capacitance to be measured                                                                                   |
+| **LS-1 to LS-3**     | Apply only if the line array is used                                                                                              |
 
 ## References
 
@@ -488,4 +501,7 @@ ST rates both the VL53L0X and the VL53L7CX as Class 1 laser devices under IEC 60
 [15] Team 1, “Master Controller Detailed Design,” Internal document, Nov. 2026.
 
 [16] STMicroelectronics, “UM3038: A guide to using the VL53L7CX multizone Time-of-Flight ranging sensor with 90° FoV,” User manual, Rev. 2, Sep. 2022. Available: https://www.st.com/en/embedded-software/stsw-img036.html
+
+[17] Valencia College IEEE Student Branch, “IEEE SoutheastCon 2027 Hardware Competition Arena Build Guide,” Jun. 2026.
+
 
