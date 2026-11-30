@@ -110,9 +110,6 @@ The schematic shows all connection paths, wire gauges, component identifiers, fu
 | 4 | E-Stop (Mxuteuk Mushroom E-Stop Switch) | 1 | $11.99 | $11.99 |
 | 5 | Inline Fuse and Holder (30A) | 3 | $7.79 | $23.37 |
 | **Subtotal** | - | - | - | **$132.72** |
-```[cite: 12]
-
-*(Note: Item 2 shows `12C` in the image, matching the earlier PDF extraction—let me know if you want that updated to `120C` to match the battery spec above!)*
 
 ## Analysis of Crucial Design Decisions
 
@@ -144,22 +141,40 @@ The schematic shows all connection paths, wire gauges, component identifiers, fu
 
 ## References
 
-1. Renesas Electronics, "Linear vs. Switching Regulators: Unlocking the Best Power Solution for Your Design," Renesas Power Management. [Online]. Available: https://www.renesas.com/en/products/power-management/linear-vs-switching-regulators. [Accessed: Nov. 20, 2026].
-2. Texas Instruments, "Basic Calculation of a Buck Converter's Power Stage," Application Report SLVA477C. [Online]. Available: https://www.ti.com/lit/an/slva477c/slva477c.pdf.
-3. CQRobot, "30:1 Metal DC Geared-Down Motor 37Dx49.8L mm 6V or 12V, with Mounting Bracket." [Online]. Available: https://cqrobot.com/product/CQR37D12V-D.
-4. Handson Technology, "MG996R Metal Gear Servo Motor User Guide." [Online]. Available: https://www.handsontec.com/dataspecs/motor_fan/MG996R.pdf.
-5. Cytron Technologies, "10Amp 5V–30V DC Motor Driver, 2 Channels (MDD10A) User's Manual," Rev. 2.0. [Online]. Available: https://my.cytron.io/c-industry/c-dc-motor-drivers/p-10amp-5v-30v-dc-motor-driver-2-channels.
-6. OpenMV, "OpenMV N6 Product Specifications." [Online]. Available: https://openmv.io/products/openmv-n6.
-7. PJRC, "Teensy 4.1 Development Board." [Online]. Available: https://www.pjrc.com/store/teensy41.html.
-8. STMicroelectronics, "VL6180X Proximity and Ambient Light Sensing Module," Datasheet. [Online]. Available: https://www.st.com/en/datasheet/vl6180x.pdf.
-9. STMicroelectronics, "VL53L5CX Time-of-Flight $8\times 8$ Multizone Ranging Sensor," Datasheet. [Online]. Available: https://www.st.com/resource/en/datasheet/vl53l5cx.pdf.
-10. NXP Semiconductors, "PCA9685 16-Channel, 12-Bit PWM Fm+ $\text{I}^2\text{C}$-Bus LED Controller," Datasheet. [Online]. Available: https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf.
-11. OVONIC, "3S 11.1 V 6500 mAh 120C LiPo Battery with EC5 Connector." [Online]. Available: https://www.ovonicshop.com/products/ovonic-120c-3s-6500mah-11-1v-lipo-battery-for-arrma-ec5-plug.
-12. IEEE Region 3 SoutheastCon Game Design Committee, *IEEE SoutheastCon 2027 Hardware Competition Stock Car Race — Game Manual 1*, Rev. 3.0, 2026.
-13. IEEE Region 3 SoutheastCon Game Design Committee, *IEEE SoutheastCon 2027 Hardware Competition Stock Car Race — Game Manual 2*, Rev. 3.0, 2026.
-14. IEEE, "IEEE Code of Ethics," IEEE Policies, Sec. 7.8. [Online]. Available: https://www.ieee.org/about/corporate/governance/p7-8.
-15. International Electrotechnical Commission, "IEC 62133-2:2017+AMD1:2021, Secondary cells and batteries containing alkaline or other non-acid electrolytes — Safety requirements for portable sealed secondary lithium cells and for batteries made from them, for use in portable applications — Part 2: Lithium systems." [Online]. Available: https://webstore.iec.ch/en/publication/70017.
-16. International Organization for Standardization, "ISO 13849-1:2023, Safety of machinery — Safety-related parts of control systems — Part 1: General principles for design." [Online]. Available: https://www.iso.org/standard/73481.html.
-17. Greartisan, "DC 12 V 550 RPM Gear Motor, High Torque Electric Micro Speed Reduction Geared Motor." [Online]. Available: https://underyours.com/products/greartisan-dc-12v-550rpm-gear-motor-high-torque-electric-micro-speed-reduction-geared-motor-centric-output-shaft-37mm-diameter-gearbox.
-18. DAIER Switches, "Waterproof 12V 12AWG ATO/ATC In-line Blade Fuse Holder," DAIER Switches Product Catalog, 2025.
-19. WinWinChip, "Robotic Power & Protection Design Guide: PMIC Selection, Thermal & Safety," WinWinChip Blog, Jun. 17, 2026.
+[1] Renesas Electronics, "Linear vs. Switching Regulators: Unlocking the Best Power Solution for Your Design," *Renesas Power Management*. [Online]. Available: https://www.renesas.com/en/products/power-management/linear-vs-switching-regulators. [Accessed: Nov. 20, 2026].
+
+[2] Texas Instruments, "Basic Calculation of a Buck Converter's Power Stage," Appl. Rep. SLVA477C. [Online]. Available: https://www.ti.com/lit/an/slva477c/slva477c.pdf. [Accessed: Nov. 20, 2026].
+
+[3] CQRobot, "30:1 Metal DC Geared-Down Motor 37Dx49.8L mm 6V or 12V, with Mounting Bracket." [Online]. Available: https://cqrobot.com/product/CQR37D12V-D. [Accessed: Nov. 20, 2026].
+
+[4] Handson Technology, "MG996R Metal Gear Servo Motor User Guide." [Online]. Available: https://www.handsontec.com/dataspecs/motor_fan/MG996R.pdf. [Accessed: Nov. 20, 2026].
+
+[5] Cytron Technologies, "10Amp 5V–30V DC Motor Driver, 2 Channels (MDD10A) User's Manual," Rev. 2.0. [Online]. Available: https://my.cytron.io/c-industry/c-dc-motor-drivers/p-10amp-5v-30v-dc-motor-driver-2-channels. [Accessed: Nov. 20, 2026].
+
+[6] OpenMV, "OpenMV N6 Product Specifications." [Online]. Available: https://openmv.io/products/openmv-n6. [Accessed: Nov. 20, 2026].
+
+[7] PJRC, "Teensy 4.1 Development Board." [Online]. Available: https://www.pjrc.com/store/teensy41.html. [Accessed: Nov. 20, 2026].
+
+[8] STMicroelectronics, *VL6180X Proximity and Ambient Light Sensing Module Datasheet*. [Online]. Available: https://www.st.com/en/datasheet/vl6180x.pdf. [Accessed: Nov. 20, 2026].
+
+[9] STMicroelectronics, *VL53L5CX Time-of-Flight 8×8 Multizone Ranging Sensor Datasheet*. [Online]. Available: https://www.st.com/resource/en/datasheet/vl5315cx.pdf. [Accessed: Nov. 20, 2026].
+
+[10] NXP Semiconductors, *PCA9685 16-Channel, 12-Bit PWM Fm+ I²C-Bus LED Controller Datasheet*. [Online]. Available: https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf. [Accessed: Nov. 20, 2026].
+
+[11] OVONIC, "3S 11.1 V 6500 mAh 120C LiPo Battery with EC5 Connector." [Online]. Available: https://www.ovonicshop.com/products/ovonic-120c-3s-6500mah-11-1v-lipo-battery-for-arrma-ec5-plug. [Accessed: Nov. 20, 2026].
+
+[12] IEEE Region 3 SoutheastCon Game Design Committee, *IEEE SoutheastCon 2027 Hardware Competition Stock Car Race — Game Manual 1*, Rev. 3.0, Sep. 18, 2026.
+
+[13] IEEE Region 3 SoutheastCon Game Design Committee, *IEEE SoutheastCon 2027 Hardware Competition Stock Car Race — Game Manual 2*, Rev. 3.0, Oct. 4, 2026.
+
+[14] IEEE, "IEEE Code of Ethics," *IEEE Policies*, Sec. 7.8. [Online]. Available: https://www.ieee.org/about/corporate/governance/p7-8. [Accessed: Nov. 23, 2026].
+
+[15] International Electrotechnical Commission, *IEC 62133-2:2017+AMD1:2021, Secondary Cells and Batteries Containing Alkaline or Other Non-Acid Electrolytes — Safety Requirements for Portable Sealed Secondary Lithium Cells and for Batteries Made From Them, for Use in Portable Applications — Part 2: Lithium Systems*. [Online]. Available: https://webstore.iec.ch/en/publication/70017. [Accessed: Nov. 20, 2026].
+
+[16] International Organization for Standardization, *ISO 13849-1:2023, Safety of Machinery — Safety-Related Parts of Control Systems — Part 1: General Principles for Design*. [Online]. Available: https://www.iso.org/standard/73481.html. [Accessed: Nov. 20, 2026].
+
+[17] Greartisan, "DC 12 V 550 RPM Gear Motor, High Torque Electric Micro Speed Reduction Geared Motor." [Online]. Available: https://underyours.com/products/greartisan-dc-12v-550rpm-gear-motor-high-torque-electric-micro-speed-reduction-geared-motor-centric-output-shaft-37mm-diameter-gearbox. [Accessed: Nov. 20, 2026].
+
+[18] DAIER Switches, "Waterproof 12V 12AWG ATO/ATC In-line Blade Fuse Holder," *DAIER Switches Product Catalog*, 2025. [Online]. Available: https://www.daierswitches.com/products/waterproof-12v-12awg-ato-atc-in-line-blade-fuse-holder?variant=42527516590273. [Accessed: Nov. 22, 2026].
+
+[19] WinWinChip, "Robotic Power & Protection Design Guide: PMIC Selection, Thermal & Safety," *WinWinChip Blog*, Jun. 17, 2026. [Online]. Available: https://www.winwinchip.com/blog/detail/robotic-power-protection-design-guide-pmic-selection-thermal-safety-2026/89.html. [Accessed: Nov. 20, 2026].
