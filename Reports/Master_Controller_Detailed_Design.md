@@ -212,11 +212,12 @@ Controlling speed of motors are mandatory per MC-1 therefore we will also use th
 
 <img width="723" height="893" alt="image" src="https://github.com/user-attachments/assets/155f25cf-68ef-4bfc-9391-3def4393cf79" />
 
+*Figure 7. High Level Flowchart*
 #### Read AprilTag Detection Low Level Logic
 
 <img width="672" height="801" alt="image" src="https://github.com/user-attachments/assets/86caf93c-61ad-4c99-9045-d33cbaa4cc48" />
 
-
+*Figure 8. Apriltag Detection Flowchart*
 #### Drive Lap Low Level Logic
 
 We will wait for prototyping. This flowchart will be completed as soon as possible.
@@ -224,6 +225,8 @@ We will wait for prototyping. This flowchart will be completed as soon as possib
 #### Avoid Obstacle Low Level Logic
 
 <img width="237" height="541" alt="image" src="https://github.com/user-attachments/assets/19685f7d-cdde-4cd4-a171-2ab8398d1598" />
+
+*Figure 9. Avoid Obstacle Flowchart*
 
 ## High Level Pseudocode
 
@@ -435,7 +438,9 @@ Because PB13 is configured as an EXTI interrupt source, the backup start button 
 
 <img width="911" height="757" alt="image" src="https://github.com/user-attachments/assets/398536f6-02da-4d6b-875e-89f045b08181" />
 
+*Figure 10. Prototyping Data Collection*
 
+Demo video link: https://www.youtube.com/watch?v=2XbI__R7x2Y for reference
 ## References
 
 [1] "2027 IEEE SECON Game Manual V3, "- September. 2026. Available: https://ieeesoutheastcon.org/student-competitions/ 
