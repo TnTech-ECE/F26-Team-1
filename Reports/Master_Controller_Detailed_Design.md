@@ -436,7 +436,7 @@ Because PB13 is configured as an EXTI interrupt source, the backup start button 
 
 ## Prototype Result
 
-<img width="911" height="757" alt="image" src="https://github.com/user-attachments/assets/398536f6-02da-4d6b-875e-89f045b08181" />
+<img width="636" height="675" alt="image" src="https://github.com/user-attachments/assets/cfa25121-d772-4b2c-8178-56f860358e8d" />
 
 *Figure 10. Prototyping Data Collection*
 
