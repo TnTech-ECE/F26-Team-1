@@ -59,6 +59,8 @@ The power architecture routes energy from the OVONIC 3S LiPo battery through the
 2. **Compute & Vision Branch (`VBUS_HI` $\rightarrow$ Buck Converter #1 $\rightarrow$ `5V_COMP` $\rightarrow$ `3V3_LOGIC`):** Steps the battery voltage down to a clean, low-noise 5.0 V bus for the OpenMV N6 camera and Teensy 4.1 [2, 6, 7]. The onboard 3.3 V regulators supply the 3.3 V sensors and start pushbutton.
 3. **Servo Actuation Branch (`VBUS_HI` $\rightarrow$ Buck Converter #2 $\rightarrow$ `5V_SERVO` / `6V_SERVO`):** Dedicated switching buck converter supply for the MG996R servos via the PCA9685 rail. This isolates high-torque servo transient spikes from the 5 V compute and 3.3 V sensor rails [10].
 
+![Power Subsystem Block Diagram](../assets/Block%20Diagram.png)
+
 ## Interface with Other Subsystems
 
 ### Power Interfaces
@@ -78,7 +80,7 @@ The power architecture routes energy from the OVONIC 3S LiPo battery through the
 
 The schematic shows all connection paths, wire gauges, component identifiers, fuse ratings, and test point screw terminals:
 
-*(Insert Schematic)*
+![Buildable Schematic](../assets/Buildable%20Diagram.png)
 
 ### Component Reference & Measurement Values
 
@@ -94,11 +96,16 @@ The schematic shows all connection paths, wire gauges, component identifiers, fu
 * **TP1–TP4:** Screw-terminal / pin-header test points for `BAT+`, `VBUS_HI`, `5V_COMP`, `5V/6V_SERVO`, `3V3_LOGIC`, and `GND`
 
 ## Wiring & Harness Layout
+
+![Circuit Diagram](../assets/Circuit2.0.png)
+
 * **Wire Sizing & No Breadboards:** Wire gauges (AWG) and connectors must handle continuous and peak currents with at least a 20% thermal margin. Do not route high-current motor or servo power through a solderless breadboard.
 * **Grounding Strategy:** Tie the battery negative, buck converter grounds, motor driver grounds, and microcontroller/sensor grounds to a clean common ground reference so high-current motor/servo return paths do not disturb 3.3 V sensor and logic signals.
 * **Thermal & Labeling:** Keep buck converters and power terminals ventilated/mounted with adequate thermal clearance. Converter heat dissipation follows $P_{\text{loss}} = P_{\text{in}} - P_{\text{out}}$ (for example, at 30 W output and 85% efficiency, $P_{\text{loss}} \approx 5.29\text{ W}$). Clearly label all switches, fuses, voltage rails, and screw-terminal test points.
 
 ## Operational Flowchart
+
+![Operational Flowchart](../assets/flowchart2.0.png)
 
 ### Bill of Materials (BOM)
 
@@ -127,8 +134,10 @@ The schematic shows all connection paths, wire gauges, component identifiers, fu
 * **Logic Protection:** Using a switching buck converter to feed the microcontroller's 5 V input and the OpenMV N6 camera—while using local/onboard 3.3 V regulation within current limits for 3.3 V sensors and the start pushbutton—maintains high efficiency while protecting 3.3 V-only GPIO pins from 5 V levels.
 * **Transient & Brownout Prevention:** Keeping high-current motor drivers (such as the Cytron MDD10A across 5 motors) and 3 MG996R servos on dedicated power paths/converters with bypass capacitors prevents servo or motor current spikes from causing brownouts on the microcontroller or camera.
 
-> **Figure #1:** *(Insert Switching vs. Linear Converter Power Savings & Efficiency Curve Graphs)*  
-> The graphs paint a visual picture of the difference between using a switching and linear converter [5].
+![Switching vs Linear Converters](../assets/Switching%20vs%20Linear.png)
+
+> **Figure #1:**  
+> The graphs paint a visual picture of the difference between using a switching and linear converter [1].
 
 ### 3. Ethics & Safety
 
