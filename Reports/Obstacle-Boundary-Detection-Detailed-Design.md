@@ -8,79 +8,80 @@ The racecourse is a rectangular box about 68 in long and 48 in wide inside 1×4 
 
 The robot drives counterclockwise riding along the outer wall, keeping the wall always to its right. The subsystem is broken into six parts:
 
-1. **Wall ranging.** Three VL53L0X time-of-flight (ToF) sensors spread across the right side measure the distance to the outer wall. They keep the robot from hitting the wall and provide heading and lateral position references.
+1. **Wall ranging.** Three VL6180X time-of-flight (ToF) sensors spread across the right side measure the distance to the outer wall. They keep the robot from hitting the wall and provide heading and lateral position references.
 1. **Forward ranging.** A VL53L7CX 8×8 multizone ToF sensor (the front sensor) watches the robot’s path for an obstacle and sets the master control’s obstacle flag.
 1. **Odometry.** Three dead wheels with AS5600 encoders measure travel between wall readings. A BNO085 IMU serves as a second heading source.
-1. **Turn and lap counting.** Riding the outer wall, a lap is four 90° left turns, one at each corner. The front sensor sees the wall ahead at each corner, the heading from odometry and the IMU confirms each turn, and four turns count as a full lap, checked against the odometry distance.
+1. **Turn and lap counting.** Riding the outer wall, a lap is four 90° left turns, one at each corner. The front sensor sees the wall ahead at three of the four corners, the heading from odometry and the IMU confirms each turn, and four turns count as a full lap, checked against the odometry distance.
 1. **Line sensing (optional).** A QTR-MD-08RC array on the left edge, riding over the center line along the long sides, is a backup lateral reference in case odometry is not accurate enough.
 1. **Position estimation.** A complementary filter blends odometry with the wall, IMU, and line references into one position estimate.
 
-This subsystem adds sensors, connectors, and firmware that can send data but are not capable of doing anything on their own. All computing and processing is handled by the master controller (NUCLEO-H753ZI), as required in RS-8. From the sensor data, the firmware estimates the robot's position on the track, wall distance and heading, the obstacle and rear-clear flags, turn and lap events, line offset if the line sensor is used, and sensor health flags.
+This subsystem adds sensors, connectors, and firmware. The sensors only report measurements; all computing and processing is handled by the master controller (NUCLEO-H753ZI), as required in RS-8. From the sensor data, the firmware estimates the robot's position on the track, wall distance and heading, the obstacle and rear-clear flags, turn and lap events, line offset if the line sensor is used, and sensor health flags.
 
 ## Specifications and Constraints
 
-Every specification from the conceptual design has a value, a verification method, and a trace to a system or the master control specification. WF-4, LP-1, PE-3, and PE-4 were added to match the master control detailed design [15]. Specification LS only applies if the line array is used. Any value marked TBD or changed here needs team approval.
+Every specification from the conceptual design has a value, a verification method, and a trace to a system or the master control specification. WF-4, LP-1, PE-3, and PE-4 were added to match the master control detailed design [15], and WF-5 was added for the VL6180X’s offset calibration. Specification LS only applies if the line array is used. Any value marked TBD or changed here needs team approval.
 
 ### Specifications
 
-| ID                                         | Requirement                                                                                | Value or tolerance                                                                                                             | Verification method                 | Traces to   |
-|--------------------------------------------|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|-------------|
-| **Wall following**                         |                                                                                            |                                                                                                                                |                                     |             |
-| **WF-1**                                   | Hold clearance to the outer wall while riding it                                           | Target 1.75 in (44 mm); never below 1.25 in (32 mm), measured from the chassis                                                 | Logged wall distance over 3 laps    | SC-6, MC-15 |
-| **WF-2**                                   | Measure distance to the outer wall                                                         | ±3 mm at 51 to 64 mm sensor range, the 1.25 to 1.75 in clearance band (TBD after bench test)                                   | Bench test against a ruler          | WF-1        |
-| **WF-3**                                   | Measure heading relative to the wall                                                       | ≤ 1°                                                                                                                           | Bench test at known angles          | OD-6        |
-| **WF-4**                                   | Update each right-side sensor                                                              | 50 Hz (the VL53L0X’s 20 ms minimum timing budget)                                                                              | Timestamp log                       | MC-04       |
-| **Forward ranging and obstacle detection** |                                                                                            |                                                                                                                                |                                     |             |
-| **RG-1**                                   | Detect an obstacle in the outer lane from at least d<sub>req</sub>                         | d<sub>req</sub> = 1.13 m at the 1 m/s design speed (Analysis)                                                                  | Bench test with the obstacles       | PT-1, MC-05 |
-| **RG-2**                                   | Report the lane in front as blocked (with distance) or clear                               | ≥ 19 of 20 correct at d<sub>req</sub>                                                                                          | Bench test                          | PT-1        |
-| **RG-3**                                   | Confirm a passed obstacle has cleared the rear bumper before the robot returns to the wall | Rear sensor goes from reading the obstacle to reading the wall behind it, and odometry confirms the robot has traveled past it | Scripted pass test                  | PT-1        |
-| **RG-4**                                   | Mount where sensors see the 4.5 in tall obstacles and the walls                            | Per the mounting requirements and Figure 2                                                                                     | Measurement                         | PT-1        |
-| **RG-5**                                   | Use only Class 1 lasers                                                                    | Class 1 per IEC 60825-1                                                                                                        | Datasheet review                    | SC-4        |
-| **Odometry**                               |                                                                                            |                                                                                                                                |                                     |             |
-| **OD-1**                                   | Measure forward travel, sideways travel, and heading                                       | All three at the OD-3 rate                                                                                                     | Logged data                         | OD-2        |
-| **OD-2**                                   | Lateral position error over one lane change                                                | ±1 cm                                                                                                                          | Strafe test; wall reading on return | PT-1        |
-| **OD-3**                                   | Encoder sample rate                                                                        | 500 Hz (≥ 18.2 Hz required at 1 m/s with 35 mm wheels)                                                                         | Timestamp log                       | OD-1, MC-06 |
-| **OD-4**                                   | Reset lateral position and heading from the wall when all three right-side sensors see it  | Every valid wall sample                                                                                                        | Code review and log                 | OD-2        |
-| **OD-5**                                   | Keep all dead wheels on the floor while driving and strafing                               | Lateral reading within ±1 cm over a 20 cm strafe                                                                               | Strafe test                         | OD-2        |
-| **OD-6**                                   | Heading error between wall references                                                      | ≤ 1°                                                                                                                           | Spin test; comparison with WF-3     | OD-2        |
-| **OD-7**                                   | Calibrate dead-wheel geometry                                                              | Diameters matched within 0.5%; spacing W known within 0.5%                                                                     | Calibration runs (Analysis)         | OD-6        |
-| **Lap counting**                           |                                                                                            |                                                                                                                                |                                     |             |
-| **LP-1**                                   | Detect each of the four corner turns and report each completed lap                         | Lap count correct in 10 of 10 runs                                                                                             | Run logs                            | MC-12       |
-| **Line sensing (optional)**                |                                                                                            |                                                                                                                                |                                     |             |
-| **LS-1**                                   | If used: detect the center line on the straightaways                                       | ≥ 99% of samples with the array over the line, across 10 passes                                                                | Logged data on the practice board   | OS-4        |
-| **LS-2**                                   | If used: report the line’s offset                                                          | ±3 mm over ±25 mm of offset (TBD)                                                                                              | Bench jig at known offsets          | OD-4        |
-| **LS-3**                                   | If used: calibrate to venue lighting before each match                                     | Inside the 60 s ready window                                                                                                   | Timed power-on test                 | OS-5        |
-| **Position estimate and health**           |                                                                                            |                                                                                                                                |                                     |             |
-| **PE-1**                                   | Publish the position estimate and flags to the master control                              | ≥ 50 Hz, ≤ 20 ms latency                                                                                                       | Timestamp log                       | OS-2        |
-| **PE-2**                                   | Never report the lane in front clear unless it was observed clear                          | Zero false “clear” reports in testing                                                                                          | Scripted layouts                    | PT-1, PT-5  |
-| **PE-3**                                   | Position error when parking in the pit box                                                 | ≤ 2.3 in per axis in the 12 in pit boxes [17], for a 10 in footprint                                                            | Parking trials (Analysis)           | MC-14       |
-| **PE-4**                                   | Detect a failed or silent sensor                                                           | Within 100 ms                                                                                                                  | Disconnect each sensor in turn      | MC-17       |
+| ID                                         | Requirement                                                                                | Value or tolerance                                                                                                      | Verification method                    | Traces to   |
+|--------------------------------------------|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|----------------------------------------|-------------|
+| **Wall following**                         |                                                                                            |                                                                                                                         |                                        |             |
+| **WF-1**                                   | Hold clearance to the outer wall while riding it                                           | Target 1.75 in (44 mm); never below 1.25 in (32 mm), measured from the chassis                                          | Logged wall distance over 3 laps       | SC-6, MC-15 |
+| **WF-2**                                   | Measure distance to the outer wall                                                         | ±3 mm over 32 to 44 mm, the 1.25 to 1.75 in clearance band, after offset calibration (TBD after bench test)             | Bench test against a ruler             | WF-1        |
+| **WF-3**                                   | Measure heading relative to the wall                                                       | ≤ 1°                                                                                                                    | Bench test at known angles             | OD-6        |
+| **WF-4**                                   | Update each right-side sensor                                                              | 50 Hz (20 ms inter-measurement period)                                                                                  | Timestamp log                          | MC-04       |
+| **WF-5**                                   | Match the front and rear right-side sensors’ range offsets                                 | Within 1 mm, with the robot square to a flat wall                                                                       | Calibration run; repeated at the venue | WF-3        |
+| **Forward ranging and obstacle detection** |                                                                                            |                                                                                                                         |                                        |             |
+| **RG-1**                                   | Detect an obstacle in the outer lane from at least d<sub>req</sub>                         | d<sub>req</sub> = 1.13 m at the 1 m/s design speed (Analysis)                                                           | Bench test with the obstacles          | PT-1, MC-05 |
+| **RG-2**                                   | Report the lane in front as blocked (with distance) or clear                               | ≥ 19 of 20 correct at d<sub>req</sub>                                                                                   | Bench test                             | PT-1        |
+| **RG-3**                                   | Confirm a passed obstacle has cleared the rear bumper before the robot returns to the wall | Rear sensor goes from reading the obstacle to reporting no target, and odometry confirms the robot has traveled past it | Scripted pass test                     | PT-1        |
+| **RG-4**                                   | Mount where sensors see the 4.5 in tall obstacles and the walls                            | Per the mounting requirements and Figure 2                                                                              | Measurement                            | PT-1        |
+| **RG-5**                                   | Use only Class 1 lasers                                                                    | Class 1 per IEC 60825-1                                                                                                 | Datasheet review                       | SC-4        |
+| **Odometry**                               |                                                                                            |                                                                                                                         |                                        |             |
+| **OD-1**                                   | Measure forward travel, sideways travel, and heading                                       | All three at the OD-3 rate                                                                                              | Logged data                            | OD-2        |
+| **OD-2**                                   | Lateral position error over one lane change                                                | ±1 cm                                                                                                                   | Strafe test; wall reading on return    | PT-1        |
+| **OD-3**                                   | Encoder sample rate                                                                        | 500 Hz (≥ 18.2 Hz required at 1 m/s with 35 mm wheels)                                                                  | Timestamp log                          | OD-1, MC-06 |
+| **OD-4**                                   | Reset lateral position and heading from the wall when all three right-side sensors see it  | Every valid wall sample                                                                                                 | Code review and log                    | OD-2        |
+| **OD-5**                                   | Keep all dead wheels on the floor while driving and strafing                               | Lateral reading within ±1 cm over a 20 cm strafe                                                                        | Strafe test                            | OD-2        |
+| **OD-6**                                   | Heading error between wall references                                                      | ≤ 1°                                                                                                                    | Spin test; comparison with WF-3        | OD-2        |
+| **OD-7**                                   | Calibrate dead-wheel geometry                                                              | Diameters matched within 0.5%; spacing W known within 0.5%                                                              | Calibration runs (Analysis)            | OD-6        |
+| **Lap counting**                           |                                                                                            |                                                                                                                         |                                        |             |
+| **LP-1**                                   | Detect each of the four corner turns and report each completed lap                         | Lap count correct in 10 of 10 runs                                                                                      | Run logs                               | MC-12       |
+| **Line sensing (optional)**                |                                                                                            |                                                                                                                         |                                        |             |
+| **LS-1**                                   | If used: detect the center line on the straightaways                                       | ≥ 99% of samples with the array over the line, across 10 passes                                                         | Logged data on the practice board      | OS-4        |
+| **LS-2**                                   | If used: report the line’s offset                                                          | ±3 mm over ±25 mm of offset (TBD)                                                                                       | Bench jig at known offsets             | OD-4        |
+| **LS-3**                                   | If used: calibrate to venue lighting before each match                                     | Inside the 60 s ready window                                                                                            | Timed power-on test                    | OS-5        |
+| **Position estimate and health**           |                                                                                            |                                                                                                                         |                                        |             |
+| **PE-1**                                   | Publish the position estimate and flags to the master control                              | ≥ 50 Hz, ≤ 20 ms latency                                                                                                | Timestamp log                          | OS-2        |
+| **PE-2**                                   | Never report the lane in front clear unless it was observed clear                          | Zero false “clear” reports in testing                                                                                   | Scripted layouts                       | PT-1, PT-5  |
+| **PE-3**                                   | Position error when parking in the pit box                                                 | ≤ 2.3 in per axis in the 12 in pit boxes [17], for a 10 in footprint                                                    | Parking trials (Analysis)              | MC-14       |
+| **PE-4**                                   | Detect a failed or silent sensor                                                           | Within 100 ms                                                                                                           | Disconnect each sensor in turn         | MC-17       |
 
 ### Constraints
 
-| ID       | Constraint                                                                                              | Source                                                                 | Rationale                                                                                                                                                            |
-|----------|---------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **SC-1** | Sensors stay inside the 11.75 in starting envelope                                                      | RS-1; GM1 R01 [1]                                                      | A protruding sensor fails inspection (OS-7).                                                                                                                         |
-| **SC-2** | All sensing and processing onboard                                                                      | RS-8; GM1 R18 [1]                                                      | Offboard processing is prohibited.                                                                                                                                   |
-| **SC-3** | Sensor signals at 3.3 V logic                                                                           | Master controller I/O                                                  | Avoids level shifters on every line.                                                                                                                                 |
-| **SC-4** | Class 1 lasers only                                                                                     | IEC 60825-1 [10]; GM1 ban on visible lasers [1]                        | Referees and spectators stand at eye level beside the field.                                                                                                         |
-| **SC-5** | I2C Fast-mode on all four buses: 400 kHz, rise time ≤ 300 ns, bus capacitance ≤ 400 pF                  | MC-10; NXP UM10204 [9]                                                 | The master control sets bus speeds and this section sizes the pull-ups. I2C3 stays at 400 kHz until the VL53L7CX is tested at 1 MHz.                                 |
-| **SC-6** | No contact with walls or obstacles on the track                                                         | GM2 scoring [2]                                                        | Contact forfeits that lap’s points. WF-1’s 1.25 in minimum clearance enforces this along the walls. The pit allows wall contact, but the design avoids it there too. |
-| **SC-7** | Subsystem cost stays within its OS-8 share; procured and salvaged parts are reused                      | OS-8; Table 2 (M3, M4); the master control’s socio-economic constraint | Socio-economic: the department funds the project.                                                                                                                    |
-| **SC-8** | Pass/fail claims come only from logged test data; borrowed drivers keep their licenses and are credited | IEEE Code of Ethics [14]; the master control’s ethical constraint      | Ethics: performance is reported as measured, and vendor code (ST, CEVA) is used under its license.                                                                   |
-| **SC-9** | Parts come from Amazon and similar US retailers                                                         | Team purchasing constraint                                             | Socio-economic: limits part choice to breakout boards sold through those retailers.                                                                                  |
+| ID       | Constraint                                                                                              | Source                                                                 | Rationale                                                                                                                                                                                            |
+|----------|---------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **SC-1** | Sensors stay inside the 11.75 in starting envelope                                                      | RS-1; GM1 R01 [1]                                                      | A protruding sensor fails inspection (OS-7).                                                                                                                                                         |
+| **SC-2** | All sensing and processing onboard                                                                      | RS-8; GM1 R18 [1]                                                      | Offboard processing is prohibited.                                                                                                                                                                   |
+| **SC-3** | Sensor signals at 3.3 V logic                                                                           | Master controller I/O                                                  | Avoids level shifters on every line.                                                                                                                                                                 |
+| **SC-4** | Class 1 lasers only                                                                                     | IEC 60825-1 [10]; GM1 ban on visible lasers [1]                        | Referees and spectators stand at eye level beside the field.                                                                                                                                         |
+| **SC-5** | I2C Fast-mode on all four buses: 400 kHz, rise time ≤ 300 ns, bus capacitance ≤ 400 pF                  | MC-10; NXP UM10204 [9]                                                 | The master control sets bus speeds and this section sizes the pull-ups. I2C3 stays at 400 kHz until the VL53L7CX is tested at 1 MHz; the other three buses stay at 400 kHz, the VL6180X’s limit [5]. |
+| **SC-6** | No contact with walls or obstacles on the track                                                         | GM2 scoring [2]                                                        | Contact forfeits that lap’s points. WF-1’s 1.25 in minimum clearance enforces this along the walls. The pit allows wall contact, but the design avoids it there too.                                 |
+| **SC-7** | Subsystem cost stays within its OS-8 share; procured and salvaged parts are reused                      | OS-8; Table 2 (M3, M4); the master control’s socio-economic constraint | Socio-economic: the department funds the project.                                                                                                                                                    |
+| **SC-8** | Pass/fail claims come only from logged test data; borrowed drivers keep their licenses and are credited | IEEE Code of Ethics [14]; the master control’s ethical constraint      | Ethics: performance is reported as measured, and vendor code (ST, CEVA) is used under its license.                                                                                                   |
+| **SC-9** | Parts come from Amazon and similar US retailers                                                         | Team purchasing constraint                                             | Socio-economic: limits part choice to breakout boards sold through those retailers.                                                                                                                  |
 
 ## Overview of Proposed Solution
 
-The robot rides the outer wall by default, so lateral position and heading come from the wall over most of the track. Riding the wall keeps the robot mostly in the outer lane, but an 8.2 in wide obstacle in the inner lane can still reach into its path (Analysis). That leaves the front sensor one job: reporting whether anything is in the robot’s path, where it sits across the path, and how far away it is. Figure 1 shows how sensor data flows through the firmware to navigation. At each corner, the front sensor’s distance to the wall ahead sets where the robot turns and corrects its forward position. Odometry runs continuously and tracks the robot when the right-side sensors are blind: along the pit end, which has no wall they can see, while an obstacle blocks the right-side sensors during a lane change, and through the pit stop, where it does most of the work.
+The robot rides the outer wall by default, so lateral position and heading come from the wall over most of the track. Riding the wall keeps the robot mostly in the outer lane, but an 8.2 in wide obstacle in the inner lane can still reach into its path (Analysis). That leaves the front sensor one job: reporting whether anything is in the robot’s path, where it sits across the path, and how far away it is. Figure 1 shows how sensor data flows through the firmware to navigation. At each corner, the front sensor’s distance to the wall ahead sets where the robot turns and corrects its forward position. Odometry runs continuously and tracks the robot when the right-side sensors are blind: along the pit end, which has no wall they can see, during a lane change, when the wall is beyond their range, and through the pit stop, where it does most of the work.
 
-<img width="2079" height="1094" alt="fig1-block-diagram" src="https://github.com/user-attachments/assets/b448ebb8-75e3-49da-a419-5a28a13713d4" />
+<img width="2079" height="1094" alt="fig_block" src="https://github.com/user-attachments/assets/c17cad31-e088-4674-872b-bd78cb5740a4" />
 
 *Figure 1. Sensing subsystem block diagram*
 
-Figure 2 shows where each part sits on the robot while it rides the outer wall at the 1.75 in target clearance. The front sensor sits centered at the front of the chassis. The three VL53L0Xs sit at the front, middle, and rear of the right side, recessed about 3/4 in behind the side panel. The two forward-rolling dead wheels are set wide apart near the edges of the robot, and the sideways-rolling wheel and the BNO085 both sit near the center of rotation. The optional line array sits at the left edge, over the center line along the long sides. The robot outline is a placeholder until the mechanical team settles the chassis design.
+Figure 2 shows where each part sits on the robot while it rides the outer wall at the 1.75 in target clearance. The front sensor sits centered at the front of the chassis. The three VL6180Xs sit at the front, middle, and rear of the right side, flush with the side panel. The two forward-rolling dead wheels are set wide apart near the edges of the robot, and the sideways-rolling wheel and the BNO085 both sit near the center of rotation. The optional line array sits at the left edge, over the center line along the long sides. The robot outline is a placeholder until the mechanical team settles the chassis design.
 
-<img width="1797" height="1500" alt="fig_place" src="https://github.com/user-attachments/assets/1572f16b-7c9c-4f1c-9897-0be87a4a69ff" />
+<img width="1797" height="1500" alt="fig_place" src="https://github.com/user-attachments/assets/b979faa4-72ff-4f5b-a628-fe0fbfa4d331" />
 
 *Figure 2. Sensor placement, top view*
 
@@ -88,7 +89,7 @@ Figure 2 shows where each part sits on the robot while it rides the outer wall a
 
 The dead wheels update odometry at 500 Hz. When all three right-side sensors see the wall, their 50 Hz readings correct lateral position and heading through a complementary filter. When the wall is out of view, the IMU handles heading. If the line array is used, it cross-checks the lateral position on the straightaways. The front sensor runs at 15 Hz and feeds the obstacle check.
 
-Forward position along the track comes from odometry and is corrected at each corner, where the front sensor measures the distance to the wall ahead. Odometry is not reset from the AprilTag each lap.
+Forward position along the track comes from odometry and is corrected at the three corners with a wall ahead, where the front sensor measures the distance to the wall ahead. Odometry is not reset from the AprilTag each lap.
 
 ### Obstacle check and lane change
 
@@ -96,32 +97,32 @@ Riding the wall puts any obstacle in the outer lane almost directly ahead, so it
 
 When the obstacle flag is set, the master control uses the obstacle’s edges to choose a response. For an obstacle in the outer lane, it runs the lane change:
 
-1. Strafe left until the robot’s right edge clears the obstacle’s far side by 1 in, about 7.5 to 10 in depending on where the obstacle sits in its lane (Analysis).
-1. Drive past the obstacle. The right-side sensors see its side at about 1 in, front to rear.
-1. Return to the outer wall only after the rear-clear flag is set (RG-3).
+1. Strafe left until the robot’s right edge clears the obstacle’s far side by 1 in, about 7.5 to 10 in depending on where the obstacle sits in its lane (Analysis). Forward speed stays at or below about 0.2 m/s (TBD) while strafing, because the right-side sensors lose the wall once it is more than 100 mm away and odometry has to carry the robot until they find it again (OD-2, Analysis).
+1. Drive past the obstacle. The right-side sensors range its side at about 1 in, front to rear, which measures the actual gap.
+1. Return to the outer wall only after the rear-clear flag is set (RG-3). The right-side sensors pick the wall up again inside 100 mm and guide the robot back to the target clearance.
 
-For an inner-lane obstacle that reaches into the path, the robot moves toward the wall, down to the WF-1 minimum, and passes if that clears it; otherwise it slows and stops (PE-2). The lane change only works if no inner-lane obstacle sits beside the outer-lane obstacle being passed. The build guide only says that at least one obstacle goes in each lane [17], so the placement rules in GM2 [2] still need to be checked.
+For an inner-lane obstacle that reaches into the path, the robot moves toward the wall, down to the WF-1 minimum, and passes if that clears it; otherwise it slows and stops (PE-2). The lane change only works if no inner-lane obstacle sits beside the outer-lane obstacle being passed. Side by side, the two would leave about 6.4 in of open track on the long sides, too narrow for the 10 in robot. The build guide says only that at least one obstacle goes in each lane and that the judges place them before each match and may move them between runs [17], so GM2 [2] still needs to be checked for a spacing rule.
 
 ### Turn and lap counting
 
-Riding the outer wall counterclockwise, the robot makes one 90° left turn at each corner of the racecourse, four per lap. Approaching three of the corners, the front sensor ranges the wall ahead, which tells the master control where to turn (Analysis) and corrects the robot’s forward position. The fourth corner, where the robot turns onto the pit end, has an opening ahead instead of a wall, so its turn point comes from odometry. The counter marks a turn complete when the heading from odometry and the IMU has advanced 90° since the previous turn. After three of the turns, the right-side sensors find the new wall; along the pit end they see only the openings and the low divider.
+Riding the outer wall counterclockwise, the robot makes one 90° left turn at each corner of the racecourse, four per lap. Approaching three of the corners, the front sensor ranges the wall ahead, which tells the master control where to turn (Analysis) and corrects the robot’s forward position. The fourth corner, where the robot turns onto the pit end, has an opening ahead instead of a wall, so its turn point comes from odometry. The counter marks a turn complete when the heading from odometry and the IMU has advanced 90° since the previous turn. After three of the turns, the right-side sensors find the new wall about 2.6 in away, inside their range; along the pit end they report no target.
 
 A lap is complete after four turns, once odometry places the robot past the finish line at the pit end. The lap event sets the master control’s lap flag. The master control’s pseudocode currently expects that flag from a lap-gate sensor that is never defined, so this event replaces it. If the robot instead followed the octagonal center line with the line array, each lap would be eight 45° turns, and the same counter would work with a 45° step.
 
 ### Pit stop and parking
 
-The pit area is reached through the two 15 in openings at the pit end [17]. The right-side sensors cannot see the 1 in tall divider between the openings, so odometry and the IMU track the robot into the pit. Parking has to leave at least 75% of the footprint in the assigned box (MC-14), which sets PE-3’s position tolerance for the 12 in pit boxes. The pit maneuver itself is TBD until the pit rules from GM2 are added here.
+The pit area is reached through the two 15 in openings at the pit end [17]. It holds three pit stops, each marked with its own AprilTag. The judges assign each team one of the tags, posted in the start area, and the robot has to find that pit, make any pit actions (the tire change is optional), finish the race, and return to the same pit to park [17]. The right-side sensors cannot see the 1 in tall divider between the openings, so odometry and the IMU track the robot into the pit. Parking has to leave at least 75% of the footprint in the assigned box (MC-14), which sets PE-3’s position tolerance for the 12 in pit boxes. The pit maneuver itself is TBD until the pit rules from GM2 are added here.
 
 ### Changes since the conceptual design
 
 1. The robot rides the outer wall counterclockwise instead of following the center line.
-1. All side ranging moves to the right side, with three VL53L0Xs replacing one sensor per side. Each is recessed about 3/4 in behind the side panel, so it stays at least 50 mm from the wall while the chassis rides 1.25 to 1.75 in away.
-1. Every I2C device keeps its default address, and the master control’s four-bus layout keeps devices with the same address on separate buses, so the multiplexer and XSHUT re-addressing are no longer needed.
+1. All side ranging moves to the right side, with three VL6180Xs replacing one sensor per side. They mount flush with the side panel: the VL6180X is rated from 0 to 100 mm [5], and the 1.25 to 1.75 in clearance band sits well inside that range.
+1. Every I2C device keeps its default address, and the master control’s four-bus layout keeps devices with the same address on separate buses, so the multiplexer and shutdown-pin re-addressing are no longer needed.
 1. The front sensor only checks the robot’s path and sets the obstacle flag. The two-lane classifier and quadrant table are removed.
-1. Turn and lap counting moves into this subsystem. Turns are counted from heading, and the wall ahead at each corner replaces the per-lap AprilTag reset as the forward-position reference.
+1. Turn and lap counting moves into this subsystem. Turns are counted from heading, and the wall ahead at three of the four corners replaces the per-lap AprilTag reset as the forward-position reference.
 1. The line array becomes optional and moves to the left edge.
 1. The BNO085 goes from an optional addition to a standard second heading source.
-1. The front sensor is still the VL53L7CX rather than a fan of single-point sensors, because a VL53L0X averages every return in its 25° cone, so a small obstacle blends in with the wall behind it [12].
+1. The front sensor is still the VL53L7CX rather than a fan of single-zone sensors. The VL6180X’s rated 100 mm range is about a tenth of d<sub>req</sub> [5], and a longer-range single-zone part such as the VL53L0X averages every return in its 25° cone, so a small obstacle blends in with the wall behind it [12].
 
 ## Interface with Other Subsystems
 
@@ -133,10 +134,10 @@ All four I2C buses run bidirectionally in Fast-mode at 400 kHz (SC-5); I2C3 stay
 
 | Bus or signal                        | Devices (7-bit address)                                                            | Rate                                        | Connector  |
 |--------------------------------------|------------------------------------------------------------------------------------|---------------------------------------------|------------|
-| **I2C1**                             | AS5600, forward-left (0x36)<br>VL53L0X, right-front (0x29)                         | 500 Hz encoder; 50 Hz wall                  | J5, J2     |
-| **I2C2**                             | AS5600, forward-right (0x36)<br>VL53L0X, right-rear (0x29)                         | 500 Hz encoder; 50 Hz wall                  | J6, J4     |
+| **I2C1**                             | AS5600, forward-left (0x36)<br>VL6180X, right-front (0x29) [5]                     | 500 Hz encoder; 50 Hz wall                  | J5, J2     |
+| **I2C2**                             | AS5600, forward-right (0x36)<br>VL6180X, right-rear (0x29)                         | 500 Hz encoder; 50 Hz wall                  | J6, J4     |
 | **I2C3**                             | VL53L7CX (0x29) [6]                                                                | 15 Hz                                       | J1         |
-| **I2C4**                             | AS5600, lateral (0x36)<br>VL53L0X, right-middle (0x29)<br>BNO085 (0x4A) [8]        | 500 Hz encoder; 50 Hz wall; 100 Hz IMU      | J7, J3, J8 |
+| **I2C4**                             | AS5600, lateral (0x36)<br>VL6180X, right-middle (0x29)<br>BNO085 (0x4A) [8]        | 500 Hz encoder; 50 Hz wall; 100 Hz IMU      | J7, J3, J8 |
 | **BNO085 INT, NRST**                 | INT: active-low EXTI input to the MCU<br>NRST: output to the sensor                | INT on each report; NRST at startup         | J8         |
 | **VL53L7CX INT, I2C_RST**            | INT: active-low EXTI input to the MCU<br>I2C_RST: active-high output to the sensor | INT on each frame; I2C_RST for bus recovery | J1         |
 | **Line outputs ×8, CTRL (optional)** | QTR-MD-08RC outputs read by RC discharge timing on GPIO; CTRL drives the emitters  | 100 Hz                                      | J9         |
@@ -170,6 +171,7 @@ From the master control, the subsystem receives a mode command (CALIBRATE, RUN, 
 - MC-04, MC-05, MC-06, MC-10, and MC-17 to cite WF-4, RG-1, OD-3, SC-5, and PE-4.
 - The avoid-obstacle flowchart to handle both cases under Obstacle check and lane change, and to end with a return to the outer wall gated by the rear-clear flag.
 - A corner turn that rotates only once the robot is about 2.6 in (TBD) from both walls, so its corners clear the walls (Analysis).
+- A forward-speed limit of about 0.2 m/s (TBD) while strafing during a lane change, so odometry stays within OD-2 while the right-side sensors are out of range (Analysis).
 - A single BNO085 reset pin; both PB2 and PG1 currently appear.
 - Two GPIOs for the VL53L7CX: INT on an EXTI input and I2C_RST as an output.
 - Nine GPIOs and a microsecond timer if the line array stays (TIM7 is unallocated).
@@ -177,14 +179,14 @@ From the master control, the subsystem receives a mode command (CALIBRATE, RUN, 
 
 **PCB.** The sensor-end connector pinouts J1 to J9, the I2C pull-ups, and the decoupling capacitors, all given under Buildable Schematic.
 
-**Power.** The 3.3 V load in the power budget under Analysis: about 0.21 A typical and 0.31 A peak, including the line array.
+**Power.** The 3.3 V load in the power budget under Analysis: about 0.18 A typical and 0.31 A peak, including the line array.
 
 **Mechanical.** The mounting requirements below and the layout in Figure 2.
 
 ### Mounting requirements for the mechanical team
 
 - **Front sensor:** centered at the front of the robot, about 2 in above the floor (TBD), tilt TBD. No part of the robot may sit in its 60° × 60° field of view, to avoid false positives.
-- **Right VL53L0X ×3:** front, middle, and rear of the right side, at least 8 in apart end to end, aimed perpendicular to the wall, about 2 in above the floor, and recessed about 3/4 in (2 cm, TBD) behind the side panel. The recess keeps each sensor at least 50 mm from the wall at the 1.25 in minimum clearance. Each recess opening must be wide enough to clear the sensor’s 25° cone.
+- **Right VL6180X ×3:** front, middle, and rear of the right side, at least 8 in apart end to end, aimed perpendicular to the wall, about 2 in above the floor, and flush with the side panel. No part of the chassis may sit in each sensor’s 25° ± 5° emitter cone [5]. Leave the sensors uncovered: a window adds crosstalk, and the laser-safety section bars lenses.
 - **QTR array (optional):** left edge, over the center line along the long sides while riding the wall, about 5 mm above the floor, Pololu’s optimal sensing distance [3].
 - **Forward dead wheels ×2:** spring-loaded and as far apart laterally as the chassis allows (OD-6).
 - **Lateral dead wheel:** spring-loaded and as close as possible to the center of rotation.
@@ -210,16 +212,16 @@ The schematic is split into three sheets so every label stays readable. Until th
 | Ref    | Device                 | Bus  | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Pins 5 and up         |
 |--------|------------------------|------|-------|-------|-------|-------|-----------------------|
 | **J1** | VL53L7CX breakout      | I2C3 | 3V3   | GND   | SDA3  | SCL3  | 5: INT, 6: I2C_RST    |
-| **J2** | VL53L0X, right-front   | I2C1 | 3V3   | GND   | SDA1  | SCL1  | —                     |
-| **J3** | VL53L0X, right-middle  | I2C4 | 3V3   | GND   | SDA4  | SCL4  | —                     |
-| **J4** | VL53L0X, right-rear    | I2C2 | 3V3   | GND   | SDA2  | SCL2  | —                     |
+| **J2** | VL6180X, right-front   | I2C1 | 3V3   | GND   | SDA1  | SCL1  | —                     |
+| **J3** | VL6180X, right-middle  | I2C4 | 3V3   | GND   | SDA4  | SCL4  | —                     |
+| **J4** | VL6180X, right-rear    | I2C2 | 3V3   | GND   | SDA2  | SCL2  | —                     |
 | **J5** | AS5600, forward-left   | I2C1 | 3V3   | GND   | SDA1  | SCL1  | —                     |
 | **J6** | AS5600, forward-right  | I2C2 | 3V3   | GND   | SDA2  | SCL2  | —                     |
 | **J7** | AS5600, lateral        | I2C4 | 3V3   | GND   | SDA4  | SCL4  | —                     |
 | **J8** | BNO085                 | I2C4 | 3V3   | GND   | SDA4  | SCL4  | 5: INT, 6: NRST       |
 | **J9** | QTR-MD-08RC (optional) | GPIO | 3V3   | GND   | CTRL  | OUT1  | 5 to 11: OUT2 to OUT8 |
 
-The connector series follows the electrical interconnect section of the conceptual design. The VL53L0X shutdown pins stay in the breakouts’ default enabled state because no re-addressing is needed. On the QTR board only the CTRL ODD pin affects an 8-channel MD array [3], so J9’s CTRL pin wires to CTRL ODD, CTRL EVEN is left open, and J9 stays at 11 pins.
+The connector series follows the electrical interconnect section of the conceptual design. Each VL6180X’s GPIO0/CE (shutdown) pin has to be held high to keep the sensor enabled [5]; it stays at the breakout’s pull-up (confirm on the purchased board) and is not wired to J2 to J4, because no re-addressing is needed. On the QTR board only the CTRL ODD pin affects an 8-channel MD array [3], so J9’s CTRL pin wires to CTRL ODD, CTRL EVEN is left open, and J9 stays at 11 pins.
 
 J1 has six pins for the VL53L7CX board. INT lets the master control read each frame on an interrupt instead of polling, and I2C_RST resets the sensor’s I2C interface during bus recovery (PE-4). LPn stays at the board’s pull-up, which keeps I2C enabled; nothing else shares I2C3, so it never needs switching. Only a power cycle fully resets the sensor [16], so if the team wants that recovery path, J1’s 3V3 needs a GPIO-controlled load switch. The pin names and order still need to be checked against the board’s silkscreen before the connector is ordered.
 
@@ -236,6 +238,8 @@ J1 has six pins for the VL53L7CX board. INT lets the master control read each fr
 
 The VL53L7CX breakout runs from the 3.3 V rail, which keeps its I2C levels matched to the MCU; its supply range and any onboard regulator should be confirmed from the listing [7]. The sensor draws about 95 mA while ranging (45 mA on AVDD plus 50 mA on IOVDD, typical) and up to 130 mA [6], far more than any other sensor here, which is why C10 sits at J1.
 
+The VL6180X itself runs from 2.6 to 3.0 V, and its I/O is referenced to that supply [5], so each breakout must carry its own regulator and I2C level shifting to run from the 3.3 V rail. Both should be confirmed on the purchased board before it is connected.
+
 ## Printed Circuit Board Layout
 
 This subsystem does not have a board of its own. Its main-board parts (R1 to R8, C1 to C11, J1 to J9) sit in a sensor-connector region of the main PCB, and the layout of that region will be shown here once the main board is drawn. These are the layout requirements handed to the PCB owner:
@@ -250,7 +254,9 @@ This subsystem does not have a board of its own. Its main-board parts (R1 to R8,
 
 Initialize Sensors runs once when the master control calls it during startup and finishes by reporting READY (Figure 3). After that, the sensing task runs inside the master control’s main loop (Figure 4). A 500 Hz timer tick sets a flag, and the I2C transfers use DMA so that a slow device cannot stall the loop past the watchdog limit (MC-16). If a device fails, it is marked invalid and the task keeps running on the remaining sensors, so a fault never restarts initialization.
 
-<img width="556" height="1337" alt="fig3-initialize-sensors" src="https://github.com/user-attachments/assets/97a453a0-3da9-4416-9693-cb19549ce185" />
+For each VL6180X, Initialize Sensors waits for the sensor’s SYSTEM__FRESH_OUT_OF_RESET flag, loads ST’s standard ranging settings, which are required after every power-up [13], clears the flag, writes the sensor’s stored offset (WF-5), sets the 20 ms inter-measurement period and 13 ms maximum convergence time, and starts continuous ranging. The sensing task reads each flag about once a second (TBD). A sensor that has reset is marked invalid and set up again, because it would otherwise range without ST’s settings or its offset.
+
+<img width="556" height="1369" alt="fig_init" src="https://github.com/user-attachments/assets/9432f7d3-4c94-4145-9a1c-2b904c790a49" />
 
 *Figure 3. Initialize Sensors low-level logic*
 
@@ -262,25 +268,25 @@ Initialize Sensors runs once when the master control calls it during startup and
 
 Because the team buys from Amazon and similar retailers (SC-9), each module row uses the chip or model number as the MPN and the Amazon ASIN as the distributor part number. Passive rows use DigiKey cut-tape prices checked in November 2026.
 
-| Ref              | Component                                  | Manufacturer                      | MPN             | Distributor | Distributor PN   | Qty         | Unit price | Ext. price  | URL                                                                              |
-|------------------|--------------------------------------------|-----------------------------------|-----------------|-------------|------------------|-------------|------------|-------------|----------------------------------------------------------------------------------|
-| J1 device        | 8×8 ToF breakout (VL53L7CX)                | TBD (ST VL53L7CX chip)            | VL53L7CX        | Amazon      | B0FS77NZRC       | 1           | \$22.00    | \$22.00     | amazon.com/dp/B0FS77NZRC                                                         |
-| J2 to J4 devices | VL53L0X breakout, 5-pack (3 used, 2 spare) | Qoroos (ST VL53L0X chip)          | GY-VL53L0XV2    | Amazon      | B0DP6893DS       | 1 pack      | \$16.99    | \$16.99     | amazon.com/dp/B0DP6893DS                                                         |
-| J5 to J7 devices | AS5600 magnetic encoder, 3-pack            | TBD (ams OSRAM AS5600 chip)       | AS5600          | Amazon      | B094F8H591       | 1 pack      | \$7.99     | \$7.99      | amazon.com/dp/B094F8H591                                                         |
-| J8 device        | BNO085 IMU breakout                        | Teyleten Robot (CEVA BNO085 chip) | BNO085          | Amazon      | B0CL26J81F       | 1           | \$22.99    | \$22.99     | amazon.com/dp/B0CL26J81F                                                         |
-| J9 device        | QTR-MD-08RC array (optional, not procured) | Pololu                            | QTR-MD-08RC     | Pololu      | 4148             | 1           | \$9.90     | \$9.90      | pololu.com/product/4148                                                          |
-| R1 to R8         | Resistor, 2.2 kΩ 1%, 0603                  | Yageo                             | RC0603FR-072K2L | DigiKey     | 311-2.20KHRCT-ND | 10 (8 used) | \$0.025    | \$0.25      | digikey.com/en/products/detail/yageo/RC0603FR-072K2L/729963                      |
-| C1 to C9         | Capacitor, 100 nF 50 V X7R, 0603           | Samsung Electro-Mechanics         | CL10B104KB8NNNC | DigiKey     | 1276-1000-1-ND   | 10 (9 used) | \$0.032    | \$0.32      | digikey.com/en/products/detail/samsung-electro-mechanics/CL10B104KB8NNNC/3886658 |
-| C10, C11         | Capacitor, 10 µF 25 V X5R, 0805            | Samsung Electro-Mechanics         | CL21A106KAYNNNE | DigiKey     | 1276-2891-1-ND   | 2           | \$0.21     | \$0.42      | digikey.com/en/products/detail/samsung-electro-mechanics/CL21A106KAYNNNE/3888549 |
-| J1 to J9         | Connectors and cables                      | Per interconnect section          | TBD             | TBD         | TBD              | 9           | TBD        | TBD         | TBD                                                                              |
-| —                | Dead-wheel pods                            | Mechanical BOM                    | —               | —           | —                | 3           | —          | —           | —                                                                                |
-| **Total**        |                                            |                                   |                 |             |                  |             |            | **\$70.96** | Excludes connectors; \$80.86 with the line array                                 |
+| Ref              | Component                                          | Manufacturer                      | MPN             | Distributor | Distributor PN   | Qty         | Unit price | Ext. price  | URL                                                                              |
+|------------------|----------------------------------------------------|-----------------------------------|-----------------|-------------|------------------|-------------|------------|-------------|----------------------------------------------------------------------------------|
+| J1 device        | 8×8 ToF breakout (VL53L7CX)                        | TBD (ST VL53L7CX chip)            | VL53L7CX        | Amazon      | B0FS77NZRC       | 1           | \$22.00    | \$22.00     | amazon.com/dp/B0FS77NZRC                                                         |
+| J2 to J4 devices | VL6180X breakout with regulator and level shifting | TBD (ST VL6180X chip)             | VL6180X         | Amazon      | TBD (team BOM)   | 3           | TBD        | TBD         | TBD                                                                              |
+| J5 to J7 devices | AS5600 magnetic encoder, 3-pack                    | TBD (ams OSRAM AS5600 chip)       | AS5600          | Amazon      | B094F8H591       | 1 pack      | \$7.99     | \$7.99      | amazon.com/dp/B094F8H591                                                         |
+| J8 device        | BNO085 IMU breakout                                | Teyleten Robot (CEVA BNO085 chip) | BNO085          | Amazon      | B0CL26J81F       | 1           | \$22.99    | \$22.99     | amazon.com/dp/B0CL26J81F                                                         |
+| J9 device        | QTR-MD-08RC array (optional, not procured)         | Pololu                            | QTR-MD-08RC     | Pololu      | 4148             | 1           | \$9.90     | \$9.90      | pololu.com/product/4148                                                          |
+| R1 to R8         | Resistor, 2.2 kΩ 1%, 0603                          | Yageo                             | RC0603FR-072K2L | DigiKey     | 311-2.20KHRCT-ND | 10 (8 used) | \$0.025    | \$0.25      | digikey.com/en/products/detail/yageo/RC0603FR-072K2L/729963                      |
+| C1 to C9         | Capacitor, 100 nF 50 V X7R, 0603                   | Samsung Electro-Mechanics         | CL10B104KB8NNNC | DigiKey     | 1276-1000-1-ND   | 10 (9 used) | \$0.032    | \$0.32      | digikey.com/en/products/detail/samsung-electro-mechanics/CL10B104KB8NNNC/3886658 |
+| C10, C11         | Capacitor, 10 µF 25 V X5R, 0805                    | Samsung Electro-Mechanics         | CL21A106KAYNNNE | DigiKey     | 1276-2891-1-ND   | 2           | \$0.21     | \$0.42      | digikey.com/en/products/detail/samsung-electro-mechanics/CL21A106KAYNNNE/3888549 |
+| J1 to J9         | Connectors and cables                              | Per interconnect section          | TBD             | TBD         | TBD              | 9           | TBD        | TBD         | TBD                                                                              |
+| —                | Dead-wheel pods                                    | Mechanical BOM                    | —               | —           | —                | 3           | —          | —           | —                                                                                |
+| **Total**        |                                                    |                                   |                 |             |                  |             |            | **\$53.97** | Excludes the VL6180X row and connectors; \$63.87 with the line array             |
 
-The front sensor (\$22.00) and the other Amazon modules are priced from the team’s order receipts, and the QTR array (\$9.90) is Pololu’s list price. The total excludes the connectors. If CL21A106KAYNNNE is out of stock, DigiKey lists CL21A106KAFN3NE as a direct substitute.
+The front sensor (\$22.00) and the AS5600 and BNO085 modules are priced from the team’s order receipts, and the QTR array (\$9.90) is Pololu’s list price. The total excludes the connectors and the VL6180X breakouts, whose ASIN and price still need to be copied from the team BOM. If CL21A106KAYNNNE is out of stock, DigiKey lists CL21A106KAFN3NE as a direct substitute.
 
 ## Analysis
 
-At the 1 m/s design speed, the analysis below shows that the selected sensors meet WF-1, WF-3, WF-4, RG-1, OD-2, OD-3, and SC-5. Riding the wall eliminates the long dead-reckoning stretches that set the odometry budget in the conceptual design. Any value that depends on unfinished mechanical or field dimensions is marked TBD.
+At the 1 m/s design speed, the analysis below shows that the selected sensors meet WF-1, WF-3, WF-4, RG-1, OD-3, and SC-5. OD-2 is met only if the robot slows to about 0.2 m/s while strafing, because the VL6180X loses the wall during a lane change. Riding the wall eliminates the long dead-reckoning stretches that set the odometry budget in the conceptual design. Any value that depends on unfinished mechanical or field dimensions is marked TBD.
 
 ### Wall-following geometry
 
@@ -292,17 +298,17 @@ The front and rear right-side sensors, spaced L<sub>s</sub> apart, give the robo
 
 Every wall on the racecourse is straight, so the three readings should fall on one line. The middle sensor checks that: a reading off the line through the other two marks an obstacle’s side, a wall end, or a failing sensor, and that sample is dropped. It also keeps distance and heading available, at half the spacing, if an end sensor fails.
 
-With L<sub>s</sub> = 8 in (20 cm, TBD) and ±3 mm of random error per reading, one sample gives about 1.2° of heading error. Averaging four samples (80 ms at 50 Hz) halves that to about 0.6°, inside WF-3. A 1° heading error swings the robot’s front corner about 4.5 mm over its 10 in length. The 1.75 in target sits 0.5 in (13 mm) above the 1.25 in minimum, so that swing plus WF-2’s ±3 mm ranging error (7.5 mm in all) still leaves about 5 mm of margin, which meets WF-1.
+With L<sub>s</sub> = 8 in (20 cm, TBD), two errors feed the heading. ST gives the VL6180X’s ranging noise as at most 2.0 mm (one standard deviation) [5], which gives about 0.8° of heading error per sample; averaging four samples (80 ms at 50 Hz) halves that to about 0.4°. A fixed difference between the front and rear sensors’ offsets adds a steady bias of about 0.28° per millimeter. ST’s own offset check accepts a sensor anywhere within ±3 mm [5], which could leave a 6 mm mismatch and a 1.7° bias, so WF-5 matches the two sensors to within 1 mm against a flat wall. That holds the total near 0.7°, inside WF-3. A 1° heading error swings the robot’s front corner about 4.5 mm over its 10 in length. The 1.75 in target sits 0.5 in (13 mm) above the 1.25 in minimum, so that swing plus WF-2’s ±3 mm ranging error (7.5 mm in all) still leaves about 5 mm of margin, which meets WF-1.
 
 ### Sensor range at the wall
 
-The VL53L0X is least accurate at very short range, and the team uses 50 mm (about 2 in) as its shortest accurate reading (TBD from the bench test). Each right-side sensor is recessed about 3/4 in (2 cm, TBD) behind the side panel, so at the 1.75 in target clearance it reads about 64 mm, and about 51 mm at the 1.25 in minimum; firmware subtracts the recess to get the clearance. ST’s datasheet gives ranging accuracy only at 40 cm and beyond [5], so WF-2’s ±3 mm across this band has to be confirmed on the bench.
+ST rates the VL6180X for 0 to 100 mm; ranging beyond that is possible with some targets and lighting but not guaranteed [5]. Mounted flush with the side panel, each right-side sensor reads the clearance directly: about 44 mm at the 1.75 in target and 32 mm at the 1.25 in minimum. Even in ST’s 5 kLux high-ambient case, a 17% reflectance target stays in range past 60 mm [5], so venue lighting does not threaten the clearance band. Two error sources need bench work. Soldering can shift a sensor’s offset by up to 13 mm, which recalibration removes, and the offset drifts with temperature by about 9 mm typical [5]. WF-2’s ±3 mm therefore assumes each sensor is calibrated with ST’s offset procedure and checked again at the venue.
 
-During a lane change the side panel is about 10.4 to 11.6 in (265 to 295 mm) from the wall, still inside the VL53L0X’s range, so the right-side sensors keep reading the wall until the obstacle passes between them and the wall. During the pass they see the obstacle’s side at about 44 mm (1 in plus the recess). That is under the 50 mm floor, which is enough to detect the obstacle but not to range off it, so position during the pass comes from odometry, which drifts only about 3 mm over a lane change (Odometry error budget).
+During a lane change the side panel is about 10.4 to 11.6 in (265 to 295 mm) from the wall, beyond the VL6180X’s range, so the right-side sensors report no target from the point where the strafe takes them past about 100 mm until the return brings them back inside it. During the pass they range the obstacle’s side at about 25 mm, which measures the actual gap to the obstacle, though the plush sides are too uneven to serve as a position reference. Across the gap, position comes from odometry with IMU heading (Odometry error budget).
 
 ### Rear-clear check
 
-As the rear sensor’s beam passes the obstacle’s trailing edge, its reading jumps from the obstacle’s side (about 44 mm including the recess) to the wall behind it (about 285 to 315 mm). The rear-clear flag sets only after that jump and after odometry shows a further d<sub>rb</sub> of travel, where d<sub>rb</sub> is the distance from the rear sensor to the rear bumper plus a margin (TBD from mounting). A failed sensor cannot fake this, because a fault shows up as an I2C error or timeout instead of a valid range reading.
+As the rear sensor’s beam passes the obstacle’s trailing edge, its reading jumps from the obstacle’s side (about 25 mm) to no target, because the wall behind it is 265 to 295 mm away, beyond the VL6180X’s range. Any reading beyond 100 mm counts as no target, which also covers a stray floor return near the edge of the cone. The rear-clear flag sets only after that jump and after odometry shows a further d<sub>rb</sub> of travel, where d<sub>rb</sub> is the distance from the rear sensor to the rear bumper plus a margin (TBD from mounting). A failed sensor cannot fake this: a fault shows up as an I2C error, a timeout, or a system-error status (codes 1 to 5), while a valid no-target reading arrives as a range-status code over a working bus [5].
 
 ### Lane change geometry
 
@@ -353,7 +359,7 @@ Any obstacle closer than a row’s floor intercept reads shorter than that row�
 
 Each corner is a 90° left turn. The counter declares a turn complete when the heading has advanced 90° ± 10° (TBD) since the previous turn and the robot has settled on its new heading. OD-7 calibrates the dead-wheel spacing within 0.5%, which limits wheel heading error to about 0.5° per turn, and the BNO085 gives an independent check, so drift cannot make the counter miss a turn or count one twice. The right-side sensors reset heading along every wall except the pit end, so heading error does not build up from lap to lap.
 
-A lap requires four turns plus an odometry distance within 10% of the lap length, about 4.4 m along the robot’s centerline (TBD). That way one missed or extra turn cannot miscount a lap (LP-1).
+A lap requires four turns plus an odometry distance within 10% of the lap length, about 4.5 m along the robot’s centerline (TBD). That way one missed or extra turn cannot miscount a lap (LP-1).
 
 ### Corner geometry
 
@@ -361,27 +367,39 @@ If the robot rotates in place to turn, its corners sweep a circle of radius a/�
 
 ### Odometry error budget
 
-Encoder resolution is not a limiting factor, since a 35 mm wheel rolls 0.027 mm per AS5600 count. The wall corrects lateral position and heading at 50 Hz wherever it is visible, so dead reckoning only has to track the robot through a lane change and along the pit end. Lateral error from a wheel-diameter mismatch ε grows with the square of the distance D traveled since the last correction, for dead-wheel spacing W:
+Encoder resolution is not a limiting factor, since a 35 mm wheel rolls 0.027 mm per AS5600 count. The wall corrects lateral position and heading at 50 Hz wherever it is in range, so dead reckoning only has to carry the robot across gaps. Across a gap of forward travel D, a heading error θ<sub>0</sub> carried from the last wall fix and a wheel-diameter mismatch ε each add lateral error, for dead-wheel spacing W:
 
 ```math
-y_{err} = \frac{\varepsilon\, D^{2}}{2W}
+y_{err} = \theta_{0} D + \frac{\varepsilon\, D^{2}}{2W}
 ```
 
-A lane change covers about 0.52 m (the 8.55 in obstacle, the robot, and margin, TBD). With ε = 0.5% and W = 0.20 m (TBD), the error at the end of a lane change is about 3 mm, inside OD-2’s ±1 cm. Along the pit end the robot travels about 0.85 m with no wall on its right, which gives about 9 mm; a 1° heading error over that stretch adds about 15 mm, still small against the 1.75 in clearance. By comparison, 3 m of uncorrected dead reckoning would give about 11 cm of error, which is why the wall references matter more than calibration. OD-7 still requires calibration within 0.5% using Borenstein’s UMBmark procedure [11], and the BNO085 handles heading across gaps.
+The BNO085 holds heading across a gap, which removes the second term, so θ<sub>0</sub>D dominates; the second term returns only if the IMU is lost (Failure modes). The values below use θ<sub>0</sub> = 0.7° (Wall-following geometry), ε = 0.5%, and W = 0.20 m (TBD).
+
+Because the right-side sensors lose the wall beyond 100 mm, a lane-change gap runs from partway through the strafe out until partway through the strafe back, not just past the obstacle. At the worst-case 9.85 in strafe, about 195 mm of each strafe happens out of range, which takes 0.65 s each way at 0.3 m/s. The gap is then D = 0.52 m + (1.3 s)v, where 0.52 m covers the pass (the 8.55 in obstacle, the robot, and margin, TBD) and v is the forward speed while strafing.
+
+| Forward speed while strafing        | D      | θ<sub>0</sub>D (IMU heading) | εD²/(2W) (wheel heading only) |
+|-------------------------------------|--------|------------------------------|-------------------------------|
+| 0 (stop, strafe, pass, strafe back) | 0.52 m | 6 mm                         | 3 mm                          |
+| 0.2 m/s                             | 0.78 m | 9.5 mm                       | 8 mm                          |
+| 1 m/s                               | 1.82 m | 22 mm                        | 41 mm                         |
+
+OD-2’s ±1 cm holds only at or below about 0.2 m/s, a limit that costs little against PT-4’s average under 0.14 m/s. At 1 m/s the error would use up most of the 1.2 in (30 mm) worst-case room beside the center divider. d<sub>req</sub> keeps its 1 m/s assumption, which is conservative once the robot slows to strafe.
+
+Along the pit end the robot travels about 0.85 m with no wall on its right, which gives about 10 mm from heading error and 9 mm from wheel mismatch, small against the 1.75 in clearance. By comparison, 3 m of uncorrected wheel-only dead reckoning would give about 11 cm of error, which is why the wall references matter more than calibration. OD-7 still requires calibration within 0.5% using Borenstein’s UMBmark procedure [11].
 
 ### Sampling and I2C timing
 
-OD-3 requires f<sub>s</sub> ≥ 2v<sub>max</sub>/(πd<sub>w</sub>) = 18.2 Hz at 1 m/s with 35 mm wheels. This is the same half-revolution limit behind the master control’s MC-06, and the design samples at 500 Hz to match MC-06. WF-4’s 50 Hz per VL53L0X is set by the sensor’s 20 ms minimum timing budget [13], so there is no headroom above it. If ranging accuracy at 20 ms is not good enough on the bench, the rate drops to about 30 Hz at the default 33 ms budget. MC-04’s 232 Hz is not reachable with the VL53L0X for the same reason, so MC-04 should cite WF-4 instead.
+OD-3 requires f<sub>s</sub> ≥ 2v<sub>max</sub>/(πd<sub>w</sub>) = 18.2 Hz at 1 m/s with 35 mm wheels. This is the same half-revolution limit behind the master control’s MC-06, and the design samples at 500 Hz to match MC-06. WF-4’s 50 Hz comes from the VL6180X’s continuous-mode inter-measurement period, which is set in 10 ms steps. ST requires the maximum convergence time plus 5 ms to fit within 90% of that period [5], so a 20 ms period caps the maximum convergence time at 13 ms. A 17% target at 40 to 50 mm converges in about 1 ms [5], so the cap only shortens no-target frames, which would otherwise run to ST’s 49 ms default. The fastest the sensor can run is 100 Hz, with convergence capped at 4 ms, so MC-04’s 232 Hz is not reachable and MC-04 should cite WF-4 instead.
 
 | Bus                   | Traffic                                                                                 | Time per transfer at 400 kHz | Rate   | Bus load |
 |-----------------------|-----------------------------------------------------------------------------------------|------------------------------|--------|----------|
-| **I2C1, I2C2 (each)** | AS5600 angle read                                                                       | 0.13 ms                      | 500 Hz | 6%       |
-| **I2C1, I2C2 (each)** | VL53L0X result read and interrupt clear                                                 | 0.33 ms                      | 50 Hz  | 1.6%     |
+| **I2C1, I2C2 (each)** | AS5600 angle read                                                                       | 0.13 ms                      | 500 Hz | 6.5%     |
+| **I2C1, I2C2 (each)** | VL6180X status and range read, interrupt clear (16-bit register addresses)              | 0.46 ms                      | 50 Hz  | 2.3%     |
 | **I2C3**              | VL53L7CX frame with distance, status, and target count only (about 300 bytes, estimate) | 6.8 ms                       | 15 Hz  | 10%      |
-| **I2C4**              | AS5600 and VL53L0X traffic, same as I2C1                                                | —                            | —      | 7.6%     |
+| **I2C4**              | AS5600 and VL6180X traffic, same as I2C1                                                | —                            | —      | 8.8%     |
 | **I2C4**              | BNO085 Game Rotation Vector: 4-byte header read, then about 21-byte packet (estimate)   | 0.6 ms                       | 100 Hz | 6%       |
 
-I2C1 and I2C2 each carry about 8% load, I2C3 about 10%, and I2C4 about 14% with the BNO085 included, so every bus stays well under half its capacity. The front sensor’s frame size depends on which outputs are enabled in ST’s VL53L7CX driver. With every output left on, a frame grows to about 1.4 KB, which takes 32 ms at 400 kHz and nearly half of I2C3’s time at 15 Hz, so the driver should be built with the unused outputs disabled; ST recommends keeping target status and target count [16]. The driver also loads the sensor’s firmware over I2C at startup, which adds roughly 2 s at 400 kHz, or under 1 s at 1 MHz, well inside the 60 s ready window. Every row should be confirmed with a logic analyzer during bring-up.
+I2C1 and I2C2 each carry about 9% load, I2C3 about 10%, and I2C4 about 15% with the BNO085 included, so every bus stays well under half its capacity. The front sensor’s frame size depends on which outputs are enabled in ST’s VL53L7CX driver. With every output left on, a frame grows to about 1.4 KB, which takes 32 ms at 400 kHz and nearly half of I2C3’s time at 15 Hz, so the driver should be built with the unused outputs disabled; ST recommends keeping target status and target count [16]. The driver also loads the sensor’s firmware over I2C at startup, which adds roughly 2 s at 400 kHz, or under 1 s at 1 MHz, well inside the 60 s ready window. Every row should be confirmed with a logic analyzer during bring-up.
 
 ### Pull-up sizing
 
@@ -407,16 +425,16 @@ For a 10 in robot that is about 1.3 in per axis. A box of side B larger than the
 
 Typical currents are datasheet values in the operating mode this design uses; peak currents are the worst listed case.
 
-| Device                        | Qty | Typical each                        | Peak each             | Typical total | Peak total |
-|-------------------------------|-----|-------------------------------------|-----------------------|---------------|------------|
-| **VL53L0X [5]**               | 3   | 19 mA (ranging)                     | 40 mA                 | 57 mA         | 120 mA     |
-| **AS5600 [4]**                | 3   | 6.5 mA                              | 6.5 mA (typical used) | 19.5 mA       | 19.5 mA    |
-| **VL53L7CX [6]**              | 1   | 95 mA (ranging)                     | 130 mA                | 95 mA         | 130 mA     |
-| **BNO085 [8]**                | 1   | 11 mA (fusion at 100 Hz)            | 14.6 mA (1 kHz mode)  | 11 mA         | 14.6 mA    |
-| **QTR-MD-08RC, optional [3]** | 1   | 30 mA (emitters at full brightness) | 30 mA                 | 30 mA         | 30 mA      |
-| **Total**                     |     |                                     |                       | **213 mA**    | **314 mA** |
+| Device                        | Qty | Typical each                                           | Peak each             | Typical total | Peak total |
+|-------------------------------|-----|--------------------------------------------------------|-----------------------|---------------|------------|
+| **VL6180X [5]**               | 3   | 8.5 mA (ranging at 50 Hz, scaled from 1.7 mA at 10 Hz) | 38 mA                 | 25.5 mA       | 114 mA     |
+| **AS5600 [4]**                | 3   | 6.5 mA                                                 | 6.5 mA (typical used) | 19.5 mA       | 19.5 mA    |
+| **VL53L7CX [6]**              | 1   | 95 mA (ranging)                                        | 130 mA                | 95 mA         | 130 mA     |
+| **BNO085 [8]**                | 1   | 11 mA (fusion at 100 Hz)                               | 14.6 mA (1 kHz mode)  | 11 mA         | 14.6 mA    |
+| **QTR-MD-08RC, optional [3]** | 1   | 30 mA (emitters at full brightness)                    | 30 mA                 | 30 mA         | 30 mA      |
+| **Total**                     |     |                                                        |                       | **181 mA**    | **308 mA** |
 
-Without the line array, the total current draw is 183 mA typical and 284 mA peak. The VL53L0X peak is a short VCSEL pulse, so adding every peak is conservative. Breakout regulators and power LEDs add a few milliamps per board, so the assembled boards should be measured. The power subsystem should budget at least 0.35 A on the 3.3 V rail for this subsystem, about 10% above the summed peak.
+Without the line array, the total current draw is 151 mA typical and 278 mA peak. The VL6180X peak is the emitter pulse on top of the core’s draw while ranging [5], so adding every peak is conservative. While the wall is out of range, no-target frames keep each VL6180X ranging almost continuously at about 22 mA (14 mA core plus 8 mA emitter, averaged while ranging) [5], still inside the peak column. Breakout regulators and power LEDs add a few milliamps per board, so the assembled boards should be measured. The power subsystem should budget at least 0.35 A on the 3.3 V rail for this subsystem, about 14% above the summed peak.
 
 ### Filter constant
 
@@ -430,55 +448,57 @@ With T = 2 ms (the 500 Hz tick) and a starting τ of 0.5 s, α ≈ 0.996. τ has
 
 ### Failure modes
 
-| Failure                                         | Detection                                                              | Response                                                                                                                                      |
-|-------------------------------------------------|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| **Sensor NACK or timeout**                      | I2C error, or no new data within 100 ms (PE-4, MC-17)                  | Mark invalid, set its health bit, recover the bus, retry; apply the matching fallback below                                                   |
-| **Front sensor lost, or lane not yet observed** | Health bit, or no valid frame covering the lane                        | Report UNKNOWN; the master control slows or stops (PE-2)                                                                                      |
-| **One right-side sensor lost**                  | Health bit                                                             | Remaining two give distance and heading (at half the spacing if an end sensor is lost); turn counting continues on heading                    |
-| **All right-side sensors lost**                 | Health bits                                                            | Odometry and IMU only; the master control reduces speed                                                                                       |
-| **I2C4 held low by the BNO085**                 | Bus timeout                                                            | Lose the IMU, lateral wheel, and middle sensor; heading from the forward wheels and the front and rear right-side sensors; laps from odometry |
-| **Wall gap outside a lane change**              | All three right-side sensors jump to a far reading or report no target | Pit end: expected; odometry and IMU. Anywhere else: hold on odometry and IMU; flag the master control                                         |
-| **No wall ahead at a corner**                   | Front sensor finds no wall where one is expected                       | Take the turn point from odometry                                                                                                             |
-| **Clearance approaching the WF-1 minimum**      | Combined clearance under 1.5 in (38 mm, TBD)                           | Flag the master control to strafe away before the 1.25 in minimum                                                                             |
-| **Dead wheel lifts or slips**                   | Wheel heading disagrees with wall heading or IMU by more than 2°       | Flag; trust the wall or IMU heading                                                                                                           |
-| **False forward return (floor or wall)**        | Matches the baseline, or fails the three-frame confirmation            | Ignored                                                                                                                                       |
-| **Device missing at startup**                   | No answer at its expected address                                      | Retry; withhold the ready indicator (OS-5)                                                                                                    |
+| Failure                                         | Detection                                                           | Response                                                                                                                                      |
+|-------------------------------------------------|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| **Sensor NACK or timeout**                      | I2C error, or no new data within 100 ms (PE-4, MC-17)               | Mark invalid, set its health bit, recover the bus, retry; apply the matching fallback below                                                   |
+| **Front sensor lost, or lane not yet observed** | Health bit, or no valid frame covering the lane                     | Report UNKNOWN; the master control slows or stops (PE-2)                                                                                      |
+| **One right-side sensor lost**                  | Health bit                                                          | Remaining two give distance and heading (at half the spacing if an end sensor is lost); turn counting continues on heading                    |
+| **All right-side sensors lost**                 | Health bits                                                         | Odometry and IMU only; the master control reduces speed                                                                                       |
+| **I2C4 held low by the BNO085**                 | Bus timeout                                                         | Lose the IMU, lateral wheel, and middle sensor; heading from the forward wheels and the front and rear right-side sensors; laps from odometry |
+| **Wall gap outside a lane change**              | All three right-side sensors report no target or read beyond 100 mm | Pit end: expected; odometry and IMU. Anywhere else: hold on odometry and IMU; flag the master control                                         |
+| **No wall ahead at a corner**                   | Front sensor finds no wall where one is expected                    | Take the turn point from odometry                                                                                                             |
+| **Clearance approaching the WF-1 minimum**      | Combined clearance under 1.5 in (38 mm, TBD)                        | Flag the master control to strafe away before the 1.25 in minimum                                                                             |
+| **Dead wheel lifts or slips**                   | Wheel heading disagrees with wall heading or IMU by more than 2°    | Flag; trust the wall or IMU heading                                                                                                           |
+| **False forward return (floor or wall)**        | Matches the baseline, or fails the three-frame confirmation         | Ignored                                                                                                                                       |
+| **Right-side sensor resets (brownout)**         | Its SYSTEM__FRESH_OUT_OF_RESET flag reads 1 on the periodic check   | Mark invalid; reload ST’s settings and the stored offset, then resume                                                                         |
+| **Device missing at startup**                   | No answer at its expected address                                   | Retry; withhold the ready indicator (OS-5)                                                                                                    |
 
 ### Laser safety
 
-ST rates both the VL53L0X and the VL53L7CX as Class 1 laser devices under IEC 60825-1:2014 [5], [6], [10], which meets RG-5 and SC-4. The VL53L0X datasheet states that the laser output meets Class 1 limits “under all reasonably foreseeable conditions,” including single faults [5]. Both sensors emit at 940 nm, outside the visible band, so neither falls under GM1’s visible-laser ban. ST also warns against raising the output power or focusing the beam with optics, so no mount may place a lens in front of either sensor.
+ST rates the VL6180X as a Class 1 laser device under IEC 60825-1:2007 [5] and the VL53L7CX under IEC 60825-1:2014 [6], [10], which meets RG-5 and SC-4. The VL6180X datasheet says its output stays within Class 1 limits “under all reasonably foreseeable conditions,” including single faults, as long as ST’s recommended settings are used [5]. Loading those settings at every boot (Flowchart) is therefore a laser-safety requirement as well as a ranging one. The VL6180X emits at 850 nm and the VL53L7CX at 940 nm, both near-infrared and outside the visible band, so neither falls under GM1’s visible-laser ban [1]. ST also warns against raising the output power or focusing the beam with optics, so no mount may place a lens in front of either sensor.
 
 ### Compliance summary
 
-| Specification        | Status                                                                                                                            |
-|----------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| Specification        | Status                                                                                                                              |
+|----------------------|-------------------------------------------------------------------------------------------------------------------------------------|
 | **WF-1**             | Met by analysis (4.5 mm corner swing plus 3 mm ranging error, inside the 13 mm margin above the 1.25 in minimum); 3-lap log pending |
-| **WF-2**             | Pending bench test (ST gives no accuracy figure in the 51 to 64 mm range)                                                         |
-| **WF-3**             | Met by analysis (about 0.6° with four-sample averaging); bench test pending                                                       |
-| **WF-4**             | Met by design at the 20 ms minimum timing budget; accuracy at that budget pending bench test                                      |
-| **RG-1**             | Met by analysis (about 3.1× range margin); bench test pending                                                                     |
-| **RG-2, RG-3**       | Pending bench and pass tests                                                                                                      |
-| **OD-2**             | Met by analysis (about 3 mm over a lane change)                                                                                   |
-| **OD-3**             | Met: 500 Hz against 18.2 Hz required                                                                                              |
-| **OD-6**             | Met through wall references; IMU covers gaps                                                                                      |
-| **LP-1**             | Pending run logs                                                                                                                  |
-| **PE-1, PE-2, PE-4** | Met by design; latency, scripted, and disconnect tests pending                                                                    |
+| **WF-2**             | Pending bench test after offset calibration (ST lists up to 13 mm of offset shift after soldering, removed by recalibration)        |
+| **WF-3**             | Met by analysis (about 0.7°: 0.4° of noise after four-sample averaging plus 0.3° from a 1 mm offset mismatch); bench test pending   |
+| **WF-4**             | Met by design (20 ms period with a 13 ms maximum convergence time)                                                                  |
+| **WF-5**             | Pending calibration runs                                                                                                            |
+| **RG-1**             | Met by analysis (about 3.1× range margin); bench test pending                                                                       |
+| **RG-2, RG-3**       | Pending bench and pass tests                                                                                                        |
+| **OD-2**             | Met by analysis at or below about 0.2 m/s while strafing (9.5 mm); not met at 1 m/s (22 mm)                                         |
+| **OD-3**             | Met: 500 Hz against 18.2 Hz required                                                                                                |
+| **OD-6**             | Met through wall references; IMU covers gaps                                                                                        |
+| **LP-1**             | Pending run logs                                                                                                                    |
+| **PE-1, PE-2, PE-4** | Met by design; latency, scripted, and disconnect tests pending                                                                      |
 | **PE-3**             | Pending parking trials (about 2.3 in per axis allowed)                                                                              |
-| **RG-5, SC-4**       | Met by datasheet rating                                                                                                           |
-| **SC-5**             | Met by analysis; bus capacitance to be measured                                                                                   |
-| **LS-1 to LS-3**     | Apply only if the line array is used                                                                                              |
+| **RG-5, SC-4**       | Met by datasheet rating                                                                                                             |
+| **SC-5**             | Met by analysis; bus capacitance to be measured                                                                                     |
+| **LS-1 to LS-3**     | Apply only if the line array is used                                                                                                |
 
 ## References
 
-[1] IEEE Region 3, “IEEE SoutheastCon 2027 Hardware Competition,” Game Manual 1 (rules R01, R18, and the visible-laser ban). Available: https://ieeesoutheastcon.org/student-competitions/
+[1] IEEE Region 3, “IEEE SoutheastCon 2027 Hardware Competition: Game Manual 1,” Ver. 3.0 (rules R01, R18, and the visible-laser ban). Accessed: Dec. 3, 2026. [Online]. Available: https://ieeesoutheastcon.org/student-competitions/
 
-[2] IEEE Region 3, “IEEE SoutheastCon 2027 Hardware Competition,” Game Manual 2, including Appendix E (field and obstacle layout). Available: https://ieeesoutheastcon.org/student-competitions/
+[2] IEEE Region 3, “IEEE SoutheastCon 2027 Hardware Competition: Game Manual 2,” Ver. 3.0, including Appendix E (field and obstacle layout). Accessed: Dec. 3, 2026. [Online]. Available: https://ieeesoutheastcon.org/student-competitions/
 
 [3] Pololu, “QTR-MD-08RC Reflectance Sensor Array: 8-Channel, 8mm Pitch, RC Output,” Product page, item #4148. Available: https://www.pololu.com/product/4148
 
 [4] ams OSRAM, “AS5600 — 12-Bit Programmable Contactless Potentiometer,” Datasheet, Rev. 1-06, 2018. Available: https://www.mouser.com/datasheet/2/588/AS5600_DS000365_5-00-1877365.pdf
 
-[5] STMicroelectronics, “VL53L0X: Time-of-Flight ranging sensor,” Datasheet DS11555. Available: https://www.st.com/resource/en/datasheet/vl53l0x.pdf
+[5] STMicroelectronics, “VL6180X: Proximity and ambient light sensing (ALS) module,” Datasheet DocID026171, Rev. 7, Mar. 2016. Available: https://www.st.com/resource/en/datasheet/vl6180x.pdf
 
 [6] STMicroelectronics, “VL53L7CX — Time-of-Flight 8x8 multizone ranging sensor with 90° FoV,” Datasheet, 2024. Available: https://www.st.com/resource/en/datasheet/vl53l7cx.pdf
 
@@ -494,7 +514,7 @@ ST rates both the VL53L0X and the VL53L7CX as Class 1 laser devices under IEC 60
 
 [12] ST Community, “How does a VL53L0X react with multiple targets in FoV?” Available: https://community.st.com/t5/imaging-sensors/how-does-a-vl53l0x-react-with-multiple-targets-in-fov/m-p/83368
 
-[13] STMicroelectronics, “UM2039: World smallest Time-of-Flight ranging and gesture detection sensor Application Programming Interface,” User manual, Rev. 2, Nov. 2022. Available: https://www.st.com/resource/en/user_manual/um2039-world-smallest-timeofflight-ranging-and-gesture-detection-sensor-application-programming-interface-stmicroelectronics.pdf
+[13] STMicroelectronics, “AN4545: VL6180X basic ranging application note,” DocID026571, Rev. 1, Jun. 2014. Available: https://www.pololu.com/file/0J962/AN4545.pdf
 
 [14] IEEE, “IEEE Code of Ethics,” IEEE Policies, Sec. 7.8. Available: https://www.ieee.org/about/corporate/governance/p7-8.html
 
@@ -502,6 +522,4 @@ ST rates both the VL53L0X and the VL53L7CX as Class 1 laser devices under IEC 60
 
 [16] STMicroelectronics, “UM3038: A guide to using the VL53L7CX multizone Time-of-Flight ranging sensor with 90° FoV,” User manual, Rev. 2, Sep. 2022. Available: https://www.st.com/en/embedded-software/stsw-img036.html
 
-[17] Valencia College IEEE Student Branch, “IEEE SoutheastCon 2027 Hardware Competition Arena Build Guide,” Jun. 2026.
-
-
+[17] Valencia College IEEE Student Branch, “IEEE SoutheastCon 2027 Hardware Competition Arena Build Guide,” Jun. 2026. Available: https://ieeesoutheastcon.org/wp-content/uploads/sites/755/SEC-2027-Arena-Build-Guide.pdf
