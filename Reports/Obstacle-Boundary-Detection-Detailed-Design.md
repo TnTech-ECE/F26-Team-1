@@ -470,9 +470,9 @@ ST rates both the VL53L0X and the VL53L7CX as Class 1 laser devices under IEC 60
 
 ## References
 
-[1] IEEE Region 3, “IEEE SoutheastCon 2027 Hardware Competition,” Game Manual 1 (rules R01, R18, and the visible-laser ban). Available: URL TBD
+[1] IEEE Region 3, “IEEE SoutheastCon 2027 Hardware Competition,” Game Manual 1 (rules R01, R18, and the visible-laser ban). Available: https://ieeesoutheastcon.org/student-competitions/
 
-[2] IEEE Region 3, “IEEE SoutheastCon 2027 Hardware Competition,” Game Manual 2, including Appendix E (field and obstacle layout). Available: URL TBD
+[2] IEEE Region 3, “IEEE SoutheastCon 2027 Hardware Competition,” Game Manual 2, including Appendix E (field and obstacle layout). Available: https://ieeesoutheastcon.org/student-competitions/
 
 [3] Pololu, “QTR-MD-08RC Reflectance Sensor Array: 8-Channel, 8mm Pitch, RC Output,” Product page, item #4148. Available: https://www.pololu.com/product/4148
 
