@@ -162,23 +162,182 @@ The PCB owner shall confirm the connector assignments for M1–M3, U2–U3 and S
 
 ## 8. Flowchart
 
-### 8.1 Flag-raising control
+The actuator subsystem operates using a non-blocking state machine that communicates with the master controller. Each mechanism operates according to race progression, navigation status, sensor feedback, and system safety conditions.
 
-<!-- Insert Flag-raising control flowchart here. -->
+### 8.1 Flag-Raising Control
 
-*Figure A5. Flag-raising control flow. Safety and match-state checks are evaluated continuously, including during movement.*
+The flag-raising mechanism remains stowed until the master controller determines that the robot has entered lap three. Once authorized, the servo deploys the flag and the actuator subsystem verifies successful deployment.
 
-### 8.2 Tire-changing control
+```mermaid
+flowchart TD
+    A([Start]) --> B[Determine Current Lap]
+    B --> C{Safety Fault or E-Stop?}
 
-#### Part 1 — Pit authorization and red-tire release
+    C -->|Yes| D[Inhibit Actuator Movement]
+    D --> E([Report Fault])
 
-<!-- Insert pit authorization and red-tire release flowchart here. -->
+    C -->|No| F{Race Active?}
+    F -->|No| G([End Operation])
 
-#### Part 2 — Collection and retention
+    F -->|Yes| H{Current Lap is 3?}
+    H -->|No| B
 
-<!-- Insert collection and retention flowchart here. -->
+    H -->|Yes| I{Flag Already Raised?}
+    I -->|Yes| J([Maintain Raised Position])
 
-*Figure 6. Tire-exchange control flow. Each motion state also observes the safety interlock, deadline, and fault timeout; no unbounded retries are permitted. The master controller determines whether an incomplete exchange can be abandoned safely.*
+    I -->|No| K[Command Flag Servo to Deploy]
+    K --> L{Safety Fault or Match End?}
+
+    L -->|Yes| D
+    L -->|No| M{Deployment Confirmed?}
+
+    M -->|Yes| N[Report Successful Deployment]
+    N --> J
+
+    M -->|No| O{Timeout Exceeded?}
+    O -->|No| L
+    O -->|Yes| D
+```
+
+*Figure 5. Flag-raising control flowchart.*
+
+The flag deployment command is issued only once during lap three. Safety conditions and match status are monitored throughout operation. The mechanism remains raised through the finish line.
+
+### 8.2 Tire-Changing Control
+
+The tire-changing operation is divided into two stages: depositing the preloaded red tire and collecting the replacement blue tire.
+
+#### Part 1 — Pit Authorization and Red-Tire Release
+
+```mermaid
+flowchart TD
+    A([Start]) --> B[Determine Current Lap]
+    B --> C{Safety Fault or E-Stop?}
+
+    C -->|Yes| D[Inhibit Actuator Movement]
+    D --> E([Report Fault])
+
+    C -->|No| F{Race Active?}
+    F -->|No| G([End Operation])
+
+    F -->|Yes| H{Pit Stop Authorized?}
+    H -->|No| B
+
+    H -->|Yes| I{Tire Exchange Already Completed?}
+    I -->|Yes| G
+
+    I -->|No| J[Receive Assigned Pit ID]
+    J --> K[Identify Pit Box Using AprilTag]
+
+    K --> L{Correct Pit Box?}
+    L -->|No| M[Report Incorrect Pit Location]
+    M --> N([Return Control to Master])
+
+    L -->|Yes| O{Drop Position Confirmed?}
+    O -->|No| P[Wait for Navigation Alignment]
+    P --> Q{Timeout or Safety Fault?}
+
+    Q -->|Yes| D
+    Q -->|No| O
+
+    O -->|Yes| R[Command Red-Tire Release Gate]
+    R --> S{Safety Fault or Match End?}
+
+    S -->|Yes| D
+    S -->|No| T{Red Tire Released?}
+
+    T -->|No| U{Timeout Exceeded?}
+    U -->|No| S
+    U -->|Yes| D
+
+    T -->|Yes| V[Report Successful Red-Tire Deposit]
+    V --> W([Proceed to Part 2])
+```
+
+*Figure 6. Pit authorization and red-tire release control flowchart.*
+
+The master controller authorizes the pit stop after lap one or two. The red tire is released only after the assigned pit box and the robot's alignment have been confirmed.
+
+#### Part 2 — Blue-Tire Collection and Retention
+
+```mermaid
+flowchart TD
+    A([Start Part 2]) --> B{Red-Tire Release Confirmed?}
+
+    B -->|No| C([Report Incomplete Exchange])
+    B -->|Yes| D{Safety Fault or E-Stop?}
+
+    D -->|Yes| E[Inhibit Actuator Movement]
+    E --> F([Report Fault])
+
+    D -->|No| G{Race Active?}
+    G -->|No| H([End Operation])
+
+    G -->|Yes| I[Locate Blue Tire]
+    I --> J{Pickup Alignment Confirmed?}
+
+    J -->|No| K[Wait for Navigation Alignment]
+    K --> L{Timeout or Safety Fault?}
+
+    L -->|Yes| E
+    L -->|No| J
+
+    J -->|Yes| M[Command Scoop to Collection Position]
+    M --> N[Coordinate Tire Collection with Master Controller]
+
+    N --> O{Safety Fault or Match End?}
+    O -->|Yes| E
+
+    O -->|No| P{Blue Tire Detected?}
+    P -->|No| Q{Timeout Exceeded?}
+
+    Q -->|No| O
+    Q -->|Yes| E
+
+    P -->|Yes| R[Command Scoop to Carrying Position]
+    R --> S{Tire Retention Confirmed?}
+
+    S -->|No| E
+    S -->|Yes| T[Report Successful Tire Exchange]
+
+    T --> U[Return Control to Master Controller]
+    U --> V[Monitor Tire Retention]
+
+    V --> W{Safety Fault?}
+    W -->|Yes| E
+
+    W -->|No| X{Tire Still Present?}
+    X -->|No| Y([Report Tire Loss])
+
+    X -->|Yes| Z{Finish Line Crossed?}
+    Z -->|Yes| AA([Task Complete])
+    Z -->|No| AB{Race Active?}
+    AB -->|Yes| V
+    AB -->|No| H
+```
+
+*Figure 7. Blue-tire collection and retention control flowchart.*
+
+After the red tire has been deposited, the scoop collects the replacement blue tire and moves into its carrying configuration. The replacement tire must remain secured until the robot crosses the finish line.
+
+### 8.3 Safety and Fault Handling
+
+All actuator operations are subject to the following safety conditions:
+
+- Emergency-stop monitoring.
+- Actuator movement timeouts.
+- Mechanical travel limits.
+- Race authorization and match deadlines.
+- Position and tire-presence verification.
+- Prevention of unintended or repeated actuator commands.
+- Prevention of automatic restart following an emergency stop.
+
+Safety conditions are evaluated continuously, including during alignment, actuator movement, and tire retention. The independent hardware emergency-stop function remains separate from the software control logic.
+
+No unbounded retries are permitted. If an actuator fails to complete its assigned operation, the fault is reported to the master controller, which determines whether the task can be safely abandoned.
+
+Resetting a fault or emergency stop shall not automatically initiate actuator movement.
+
 
 ## 9. BOM
 
