@@ -166,7 +166,6 @@ ISO 13850 [33] defines the principles for the emergency stop referenced in Game 
 
 IEC 62133-2 [34] covers the safety of portable lithium cells and batteries and underlies the battery-handling rule C08 and constraint IC-9. Published certification reports show typical declared values of 4.20 V maximum charge voltage per cell, a 3.0 V final discharge voltage per cell, and a charging temperature window of roughly 0–45 °C, though each manufacturer declares its own. For a three-cell pack, these correspond to a 12.6 V charge limit and a 9.0 V discharge floor. The standard also requires that voltage, current, and temperature be managed, which the fuse or battery management system in IC-9 satisfies.
 
-
 ##### Conduct and Event Safety
 
 Below lists all of the requirements applicable to team members at the place of competition.
