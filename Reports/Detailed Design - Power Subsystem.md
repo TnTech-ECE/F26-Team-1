@@ -1,5 +1,7 @@
 # Power Subsystem
 
+Author: Hadassah Ranghiuc
+
 The Power Subsystem is responsible for storing, converting, distributing, protecting, and monitoring electrical energy across the autonomous robotic system. It acts as the electrical backbone. The Power Subsystem ensures stable, noise-free voltage regulation for onboard compute, sensing, drive, and electronics under static and heavy dynamic load conditions.
 
 ## Key Responsibilities
