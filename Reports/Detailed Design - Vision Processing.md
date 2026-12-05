@@ -1,5 +1,7 @@
 # Vision Processing Detailed Design
 
+Author: Kyle Schultz
+
 ## Function of the Subsystem
 
 The function of this subsystem is to handle image acquisition and analysis, then send results to the master controller. It has three primary tasks.
