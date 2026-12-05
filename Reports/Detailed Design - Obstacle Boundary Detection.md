@@ -1,5 +1,7 @@
 # Obstacle and Boundary Detection Detailed Design
 
+Author: Austin Marcellino
+
 ## Function of the Subsystem
 
 The purpose of the sensing subsystem is to tell the master control where the robot is on the track, whether the lane in front is blocked, and when a lap is complete. The master control’s navigation logic makes steering and lane choices based on this data.

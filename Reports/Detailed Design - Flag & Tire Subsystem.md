@@ -1,5 +1,7 @@
 # Flag Raising & Tire-Changing Actuators — Detailed Design
 
+Author: Matthew Evans
+
 ## 1. Function of the Subsystem
 
 The actuator subsystem provides the controlled mechanical motion necessary to complete the flag-raising and tire-exchange portions of the race. It includes three functional elements: a servo-operated flag, a servo-operated tire release gate, and a motorized scoop for picking up the pit stop tire. The master controller determines when each mechanism may operate based on race progress, pit assignment, navigation status, and system safety conditions. The mechanisms do not make independent navigation decisions.

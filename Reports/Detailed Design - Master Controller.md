@@ -1,5 +1,7 @@
 # Master Controller Detailed Design
 
+Author: Tuan Kiet Le
+
 ## Function of Master Controller
 
 The Master Control System is the central data collection and controller of the robot. Built around a microcontroller board, it receives input from the robot’s sensors and cameras and processes that data to execute high-level control functions, including navigation, object detection, and decision-making. Based on the results, this system issues interrupt flags and commands to the motors and actuators that carry out the robot’s actions. In addition, the subsystem monitors elapsed course time and lap count, relaying this information to the appropriate actuators.
