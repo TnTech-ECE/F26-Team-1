@@ -362,7 +362,7 @@ onControlTick():                                       # every 10 ms
         state = IDLE; stopLevel = NONE                 # ready for the next command
 ```
 
-![Operational Flowchart](image.png)
+<img width="900" height="1065" alt="image(1)" src="https://github.com/user-attachments/assets/7338f87b-213c-45ff-b0a0-eff0c43fc220" />
 
 Operational flowchart * one 100 Hz control tick
 
