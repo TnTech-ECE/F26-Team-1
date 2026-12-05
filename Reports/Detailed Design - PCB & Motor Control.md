@@ -1,6 +1,7 @@
 # Detailed Design - PCB Design & Motor Control
 
-Nov 23, 2026 * @Ty
+December 4th, 2026
+Author: Ty Ahrens
 
 ## Part 1 - PCB Design
 
