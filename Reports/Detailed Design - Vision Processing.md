@@ -94,13 +94,17 @@ The OpenMV N6 standard lens has about a 70-degree field of view [2]. The 68 mm x
 
 <img width="975" height="689" alt="image" src="https://github.com/user-attachments/assets/7fc96d00-6026-4a95-998f-64a9972384fa" />
 
+```math
+d_{min} = \frac{l_{tag}/2}{\tan(\theta_{FOV}/2)} = \frac{34\,\mathrm{mm}}{\tan(35^\circ)} = 48.6\,\mathrm{mm} = 1.91\,\mathrm{in}
+```
 
-<img width="472" height="95" alt="image" src="https://github.com/user-attachments/assets/c0d27c41-da54-4d33-a2cf-c10084e0fe59" />
+```math
+w = 2d\tan(35^\circ) \approx 783\,\mathrm{mm}
+```
 
-<img width="246" height="25" alt="image" src="https://github.com/user-attachments/assets/1f91a3fb-8194-448f-9b84-e8a99d08882f" />
-
-<img width="176" height="48" alt="image" src="https://github.com/user-attachments/assets/75ee94d9-6384-4067-8caf-0cf5a61dd0c4" />
-
+```math
+\frac{1280}{783} \times 68\,\mathrm{mm} \approx 111\,\mathrm{pixels}
+```
 
 Using the above formulas, the minimum distance the camera module can be from an AprilTag is 1.91-inches, which falls just under the 2-inch constraint. The camera module is 1280 x 800 pixels. At the 22 inch (559 mm) upper limit, the visible width is 783 mm, so the 1280-pixel-wide sensor resolves ~111 pixels across the tag, plenty for the 41H12 AprilTag family.
 
